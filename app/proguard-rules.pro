@@ -26,3 +26,12 @@
 # internal WorkDatabase). Room's own consumer rule did not cover them in our release build,
 # which crashed the app on start with NoSuchMethodException (WorkDatabase_Impl.<init>).
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Same problem for WorkManager and Glance in the 1.17.0 release: R8 removed the constructors that
+# WorkManager and Glance call via reflection. WorkManager could not create its OverwritingInputMerger
+# ("has no zero argument constructor"), so Glance's SessionWorker never ran and all widgets stayed
+# on the loading spinner. Keep every class these libraries instantiate by name.
+-keep class * extends androidx.work.InputMerger { public <init>(); }
+-keep class * extends androidx.work.ListenableWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class androidx.work.WorkerParameters { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
