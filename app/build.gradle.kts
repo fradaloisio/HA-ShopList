@@ -16,8 +16,8 @@ android {
         applicationId = "de.robnice.homeshoplist"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1017001
-        versionName = "1.17.1-mobile"
+        versionCode = 1017002
+        versionName = "1.17.2-mobile"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
     add("ksp", libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.json)

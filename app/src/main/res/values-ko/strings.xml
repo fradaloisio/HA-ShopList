@@ -288,6 +288,23 @@
     <string name="widget_pick_area">카테고리</string>
     <string name="widget_added">추가됨: %1$s</string>
     <string name="widget_open_app">앱 열기</string>
+    <string name="widget_settings_title">위젯 설정</string>
+    <string name="widget_background_opacity">배경 불투명도</string>
+    <string name="widget_background_color">배경색</string>
+    <string name="widget_text_color">글자 색상</string>
+    <string name="widget_item_background_color">항목 배경색</string>
+    <string name="widget_item_background_opacity">항목 배경 불투명도</string>
+    <string name="widget_item_text_color">항목 글자 색상</string>
+    <string name="widget_category_color">카테고리 색상</string>
+    <string name="widget_color_default">기본값</string>
+    <string name="widget_color_hue">색조</string>
+    <string name="widget_color_saturation">채도</string>
+    <string name="widget_color_brightness">밝기</string>
+    <string name="widget_reset_defaults">기본값으로 재설정</string>
+    <string name="widget_preview_item">예시 항목</string>
+    <string name="widget_mode_light">라이트 모드</string>
+    <string name="widget_mode_dark">다크 모드</string>
+    <string name="widget_color_both_modes">두 모드에 공통 적용</string>
     <plurals name="widget_open_items">
         <item quantity="other">남은 항목 %d개</item>
     </plurals>

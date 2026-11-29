@@ -6,6 +6,7 @@ import de.robnice.homeshoplist.data.HaRuntime
 import de.robnice.homeshoplist.data.ListConfig
 import de.robnice.homeshoplist.data.SettingsDataStore
 import de.robnice.homeshoplist.data.ShoppingRepository
+import de.robnice.homeshoplist.data.WidgetListCache
 import de.robnice.homeshoplist.model.ShoppingArea
 import de.robnice.homeshoplist.model.ShoppingItem
 import de.robnice.homeshoplist.model.ShoppingListDisplayMode
@@ -66,8 +67,8 @@ object WidgetDataSource {
     )
 
     private data class RepoState(
-        val items: List<ShoppingItem>,
-        val loaded: Boolean,
+        /** Null while nothing is known about the list. */
+        val items: List<ShoppingItem>?,
         val authFailed: Boolean
     )
 
@@ -96,8 +97,16 @@ object WidgetDataSource {
             val repo = WidgetConnection.obtain(appContext, config)
                 ?: return@flatMapLatest flowOf(WidgetData(WidgetData.Status.NOT_CONFIGURED))
             val title = listTitle(appContext, config)
-            val repoState = combine(repo.items, repo.loaded, repo.authFailed) { items, loaded, authFailed ->
-                RepoState(items, loaded, authFailed)
+            val cachedItems =
+                if (config.offlineMode) flowOf(null)
+                else WidgetListCache.observe(appContext, config.haUrl, config.todoEntity)
+            val repoState = combine(
+                repo.items,
+                repo.synced,
+                repo.authFailed,
+                cachedItems
+            ) { items, synced, authFailed, cached ->
+                RepoState(WidgetListCache.visibleItems(synced, items, cached), authFailed)
             }
             combine(repoState, settings) { state, s ->
                 build(state, s, title, config.offlineMode)
@@ -112,11 +121,12 @@ object WidgetDataSource {
             ?: ShoppingArea.OTHER
         val status = when {
             state.authFailed -> WidgetData.Status.AUTH_FAILED
-            !state.loaded && state.items.isEmpty() -> WidgetData.Status.LOADING
+            state.items == null -> WidgetData.Status.LOADING
             else -> WidgetData.Status.READY
         }
-        val open = state.items.filter { !it.complete }
-        val completed = state.items.filter { it.complete }
+        val items = state.items.orEmpty()
+        val open = items.filter { !it.complete }
+        val completed = items.filter { it.complete }
         val rows = buildList {
             if (settings.categorized) {
                 // Same grouping as the app: categories in the order of the store of this list
@@ -183,11 +193,30 @@ object WidgetConnection {
         scope.launch { connect(appContext) }
     }
 
-    /** Like [connect], and waits (briefly) until the list is loaded. */
+    /** Like [connect], and waits (briefly) until the real list is loaded. */
     suspend fun connectLoaded(context: Context, timeoutMillis: Long = 10_000L): ShoppingRepository? {
         val repo = connect(context) ?: return null
-        withTimeoutOrNull(timeoutMillis) { repo.loaded.first { it } }
+        withTimeoutOrNull(timeoutMillis) {
+            combine(repo.loaded, repo.synced) { loaded, synced -> loaded && synced }.first { it }
+        }
         return repo
+    }
+
+    /**
+     * Ticks an item off (or back on) right away, without waiting for a connection. If the list is
+     * not synced yet, the widget shows the change in its last known items until it is sent.
+     */
+    suspend fun setItemComplete(context: Context, itemId: String, complete: Boolean) {
+        val appContext = context.applicationContext
+        val config = ListConfig.observe(SettingsDataStore(appContext)).first()
+        val repo = obtain(appContext, config) ?: return
+        if (!repo.synced.value && repo.items.value.none { it.id == itemId }) {
+            // Unknown here as well: the widget still showed another list
+            val cached = WidgetListCache.read(appContext, config.haUrl, config.todoEntity)
+            if (cached?.any { it.id == itemId } != true) return
+            WidgetListCache.setComplete(appContext, config.haUrl, config.todoEntity, itemId, complete)
+        }
+        repo.setItemComplete(itemId, complete)
     }
 
     @Synchronized

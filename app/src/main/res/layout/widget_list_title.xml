@@ -9,6 +9,7 @@
     android:padding="4dp">
 
     <ImageView
+        android:id="@+id/widget_list_icon"
         android:layout_width="18dp"
         android:layout_height="18dp"
         android:importantForAccessibility="no"
@@ -27,6 +28,7 @@
         android:textStyle="bold" />
 
     <ImageView
+        android:id="@+id/widget_list_dropdown"
         android:layout_width="20dp"
         android:layout_height="20dp"
         android:importantForAccessibility="no"

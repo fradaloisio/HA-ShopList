@@ -12,6 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 interface ShoppingRepository {
     val items: StateFlow<List<ShoppingItem>>
     val loaded: StateFlow<Boolean>
+    /**
+     * True once [items] is based on the real list. Unlike [loaded] it stays false while there are
+     * only own changes that were not sent yet, and it never goes back to false.
+     */
+    val synced: StateFlow<Boolean>
     val authFailed: StateFlow<Boolean>
     val connectionErrors: StateFlow<Boolean>
     val isOffline: StateFlow<Boolean>
@@ -22,6 +27,11 @@ interface ShoppingRepository {
 
     fun addItem(name: String, area: ShoppingArea?)
     fun toggleItem(item: ShoppingItem)
+    /**
+     * Ticks an item off (or back on) by its id. Also works before the list is synced, when the
+     * item itself is not known yet.
+     */
+    fun setItemComplete(itemId: String, complete: Boolean)
     fun updateItem(item: ShoppingItem, newName: String, area: ShoppingArea?)
     fun moveItem(itemId: String, previousItemId: String?, area: ShoppingArea? = null)
     fun clearCompleted()

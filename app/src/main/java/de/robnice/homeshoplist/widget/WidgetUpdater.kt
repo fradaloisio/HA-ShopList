@@ -43,7 +43,7 @@ object WidgetUpdater {
         val dataStore = SettingsDataStore(appContext)
         val repoChanges = HaRuntime.repositoryFlow.flatMapLatest { repo ->
             if (repo == null) flowOf(Unit)
-            else combine(repo.items, repo.loaded, repo.authFailed) { _, _, _ -> Unit }
+            else combine(repo.items, repo.synced, repo.authFailed) { _, _, _ -> Unit }
         }
         val settingsChanges = merge(
             ListConfig.observe(dataStore).map { },

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -569,19 +570,137 @@ class HaWebSocketRepositoryTest {
         assertEquals(0, root.optJSONArray("actions")?.length() ?: 0)
     }
 
+    @Test
+    fun `pending local add is loaded but not synced and is never published`() = runTest {
+        val client = FakeRealtimeClient()
+        val published = mutableListOf<List<ShoppingItem>>()
+        val repository = createRepository(client, backgroundScope, onSyncedItemsChanged = { published += it })
+        runCurrent()
+
+        repository.addItem("Milk", null)
+        runCurrent()
+
+        assertTrue(repository.loaded.value)
+        assertFalse(repository.synced.value)
+        assertTrue(published.isEmpty())
+    }
+
+    @Test
+    fun `remote items are published without unsent local adds`() = runTest {
+        val client = FakeRealtimeClient()
+        val published = mutableListOf<List<ShoppingItem>>()
+        val repository = createRepository(client, backgroundScope, onSyncedItemsChanged = { published += it })
+        runCurrent()
+
+        client.emitResult(
+            JSONObject().put("uid", "uid-1").put("summary", "Bread").put("status", "needs_action")
+        )
+        runCurrent()
+        repository.addItem("Milk", null)
+        runCurrent()
+
+        assertTrue(repository.synced.value)
+        assertEquals(2, repository.items.value.size)
+        assertEquals(listOf("uid-1"), published.last().map { it.id })
+    }
+
+    @Test
+    fun `completion before sync survives a restart and is sent with the current name`() = runTest {
+        val store = InMemoryPendingSyncStore()
+        val offline = createRepository(FakeRealtimeClient(), backgroundScope, store = store)
+        runCurrent()
+        offline.setItemComplete("uid-1", true)
+        assertEquals(HaWebSocketRepository.PendingState.UNSENT, offline.pendingState.value)
+
+        val client = FakeRealtimeClient()
+        val restarted = createRepository(client, backgroundScope, store = store)
+        runCurrent()
+        assertFalse(restarted.synced.value)
+        assertEquals(HaWebSocketRepository.PendingState.UNSENT, restarted.pendingState.value)
+
+        client.readyState = true
+        client.emitResult(remoteItem("uid-1", "Renamed bread"))
+        runCurrent()
+
+        assertTrue(restarted.items.value.single().complete)
+        val data = client.findServiceMessage("update_item")!!.payload.serviceData()
+        assertEquals("Renamed bread", data.getString("rename"))
+        assertEquals("completed", data.getString("status"))
+        assertEquals(HaWebSocketRepository.PendingState.SENT, restarted.pendingState.value)
+
+        client.emitResult(remoteItem("uid-1", "Renamed bread", status = "completed"))
+        runCurrent()
+        assertEquals(HaWebSocketRepository.PendingState.NONE, restarted.pendingState.value)
+        assertTrue(store.raw == null)
+    }
+
+    @Test
+    fun `last completion before sync wins and needs no update if it matches the server`() = runTest {
+        val client = FakeRealtimeClient()
+        val repository = createRepository(client, backgroundScope)
+        runCurrent()
+        repository.setItemComplete("uid-1", true)
+        repository.setItemComplete("uid-1", false)
+
+        client.readyState = true
+        client.emitResult(remoteItem("uid-1", "Bread"))
+        runCurrent()
+
+        assertFalse(repository.items.value.single().complete)
+        assertTrue(client.findServiceMessage("update_item") == null)
+        assertEquals(HaWebSocketRepository.PendingState.NONE, repository.pendingState.value)
+    }
+
+    @Test
+    fun `completion of an item deleted on the server is dropped`() = runTest {
+        val client = FakeRealtimeClient()
+        val repository = createRepository(client, backgroundScope)
+        runCurrent()
+        repository.setItemComplete("uid-gone", true)
+
+        client.readyState = true
+        client.emitResult(remoteItem("uid-1", "Bread"))
+        runCurrent()
+        repository.setItemComplete("uid-gone", true)
+        runCurrent()
+
+        assertTrue(client.findServiceMessage("update_item") == null)
+        assertEquals(HaWebSocketRepository.PendingState.NONE, repository.pendingState.value)
+    }
+
+    @Test
+    fun `setting the same state twice does not undo it`() = runTest {
+        val client = FakeRealtimeClient()
+        val repository = createRepository(client, backgroundScope)
+        runCurrent()
+        client.emitResult(remoteItem("uid-1", "Bread"))
+        runCurrent()
+
+        repository.setItemComplete("uid-1", true)
+        repository.setItemComplete("uid-1", true)
+
+        assertTrue(repository.items.value.single().complete)
+    }
+
+    private fun remoteItem(id: String, name: String, status: String = "needs_action"): JSONObject =
+        JSONObject().put("uid", id).put("summary", name).put("status", status)
+
     private fun createRepository(
         client: FakeRealtimeClient,
         scope: CoroutineScope,
-        currentTimeMillis: () -> Long = System::currentTimeMillis
+        currentTimeMillis: () -> Long = System::currentTimeMillis,
+        onSyncedItemsChanged: ((List<ShoppingItem>) -> Unit)? = null,
+        store: PendingSyncStore = InMemoryPendingSyncStore()
     ): HaWebSocketRepository {
         return HaWebSocketRepository(
             client = client,
-            pendingSyncStore = InMemoryPendingSyncStore(),
+            pendingSyncStore = store,
             productHistoryRecorder = NoOpProductHistoryRecorder(),
             notifier = NoOpShoppingNotifier(),
             todoEntity = "todo.shopping",
             scope = scope,
-            currentTimeMillis = currentTimeMillis
+            currentTimeMillis = currentTimeMillis,
+            onSyncedItemsChanged = onSyncedItemsChanged
         )
     }
 
