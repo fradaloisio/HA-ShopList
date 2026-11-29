@@ -11,8 +11,8 @@ android {
         applicationId = "de.robnice.homeshoplist"
         minSdk = 26
         targetSdk = 35
-        versionCode = 101016001
-        versionName = "1.16.1-wear"
+        versionCode = 101017003
+        versionName = "1.17.3-wear"
     }
 
     compileOptions {
@@ -22,6 +22,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        // android.util.Log does nothing in unit tests
+        unitTests.isReturnDefaultValues = true
     }
 
     val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -81,4 +86,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.json)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -86,7 +86,10 @@ Vier widgets zetten de lijst op het startscherm: lang drukken op het startscherm
 - Het symbool naast het veld kiest de categorie voor nieuwe items.
 - Een tik op de lijstnaam wisselt de lijst. De wissel geldt voor de app en alle widgets.
 - Het huis en de pijl rechtsboven openen de app.
+- Tik op „Voltooid” om de voltooide items uit te klappen en weer in te klappen.
+- Stel de kleuren en dekking van elke widget in bij het toevoegen, of later via het widgetmenu als je launcher dat ondersteunt.
 - Zolang de app draait, worden de widgets meteen bijgewerkt. Anders als je ze gebruikt en ongeveer elke 30 minuten.
+- Voor snellere wijzigingen hebben de twee widgets met de lijst in hun instellingen de optie „Live bijwerken”: zolang de telefoon ontgrendeld is, verschijnen wijzigingen binnen enkele seconden. Staat die uit, dan laadt de vernieuwknop bovenaan de widget de lijst opnieuw.
 
 ## Offline
 
@@ -98,7 +101,7 @@ Vier widgets zetten de lijst op het startscherm: lang drukken op het startscherm
 
 - Het horloge neemt de verbinding, lijsten en winkels automatisch over van de telefoon.
 - Linksboven wissel je van lijst; de telefoon wisselt mee. In het midden zie je het aantal open items; „+” voegt een item toe.
-- Tik op een item om het af te vinken. „Voltooide items wissen” aan het einde van de lijst verwijdert de afgevinkte items.
+- Tik op een item om het af te vinken. „Voltooide items wissen” aan het einde van de lijst verwijdert de afgevinkte items. Voltooide items zijn ingeklapt. Tik op „Voltooid” om ze te tonen.
 - Zonder verbinding werkt het horloge verder met de laatst geladen lijst; de cirkel rond het getal wordt dan oranje. Wijzigingen worden verstuurd zodra de verbinding terug is.
 - De tegel toont het aantal open items van de huidige lijst.
 

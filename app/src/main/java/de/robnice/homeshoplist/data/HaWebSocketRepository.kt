@@ -193,6 +193,10 @@ class HaWebSocketRepository(
     private val _remoteActivity = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     private val _loaded = MutableStateFlow(false)
     private val _synced = MutableStateFlow(false)
+    private val _loadedAt = MutableStateFlow(0L)
+
+    /** When the list was last received from Home Assistant (epoch millis), 0 if never. */
+    val loadedAt = _loadedAt.asStateFlow()
     private val _reconnected = MutableStateFlow(0L)
 
     override val loaded = _loaded.asStateFlow()
@@ -469,6 +473,7 @@ class HaWebSocketRepository(
         }
         _loaded.value = true
         _synced.value = true
+        _loadedAt.value = currentTimeMillis()
 
         scope.launch {
             finalItems.forEach { item ->
@@ -924,6 +929,10 @@ class HaWebSocketRepository(
     override fun setReconnectAllowed(allowed: Boolean) {
         client.setReconnectAllowed(allowed)
     }
+
+    override fun setBackgroundMode(background: Boolean) = client.setBackgroundMode(background)
+
+    override fun checkConnection() = client.checkConnection()
 
     private suspend fun awaitReady(timeoutMillis: Long): Boolean {
         if (client.isReady()) {

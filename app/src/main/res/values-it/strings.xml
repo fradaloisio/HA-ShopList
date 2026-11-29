@@ -289,6 +289,12 @@
     <string name="widget_added">Aggiunto: %1$s</string>
     <string name="widget_open_app">Apri app</string>
     <string name="widget_settings_title">Impostazioni del widget</string>
+    <string name="notification_channel_items">Novità nella lista della spesa</string>
+    <string name="live_widgets_title">Widget in tempo reale</string>
+    <string name="live_widgets_text">La lista della spesa resta aggiornata nella schermata Home</string>
+    <string name="widget_live_title">Aggiornamento in tempo reale</string>
+    <string name="widget_live_hint">Mostra le modifiche in pochi secondi mentre il telefono è sbloccato. L’app resta attiva in background, può consumare più batteria e mostra una notifica permanente, che puoi disattivare nelle impostazioni delle notifiche di Android. Se è disattivato, il widget ha un pulsante di aggiornamento.</string>
+    <string name="widget_refresh">Aggiorna</string>
     <string name="widget_background_opacity">Opacità dello sfondo</string>
     <string name="widget_background_color">Colore dello sfondo</string>
     <string name="widget_text_color">Colore del testo</string>

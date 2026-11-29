@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Usunąć ukończone?</string>
     <string name="cancel">Anuluj</string>
     <string name="delete">Usuń</string>
+    <string name="completed_count">Zakończone (%1$d)</string>
     <string name="cd_delete_completed">Usuń zakończone</string>
     <string name="setup_hint">Otwórz &quot;Lista zakupów&quot; na telefonie – ustawienia zostaną przesłane automatycznie.</string>
     <string name="tile_setup">Otwórz aplikację</string>

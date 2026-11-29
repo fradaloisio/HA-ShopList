@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Apagar concluídos?</string>
     <string name="cancel">Cancelar</string>
     <string name="delete">Excluir</string>
+    <string name="completed_count">Concluídos (%1$d)</string>
     <string name="cd_delete_completed">Limpar concluídos</string>
     <string name="setup_hint">Abra &quot;Lista de compras&quot; no telefone – as configurações serão transferidas automaticamente.</string>
     <string name="tile_setup">Abrir app do telefone</string>

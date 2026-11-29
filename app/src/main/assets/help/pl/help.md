@@ -86,7 +86,10 @@ Cztery widżety umieszczają listę na ekranie głównym: przytrzymaj ekran gł�
 - Symbol obok pola wybiera kategorię nowych elementów.
 - Dotknięcie nazwy listy zmienia listę. Zmiana dotyczy aplikacji i wszystkich widżetów.
 - Domek i strzałka w prawym górnym rogu otwierają aplikację.
+- Dotknięcie „Zakończone” rozwija zakończone pozycje i ponownie je zwija.
+- Kolory i krycie każdego widżetu ustawisz przy jego dodawaniu, a później w menu widżetu, jeśli launcher to obsługuje.
 - Gdy aplikacja działa, widżety aktualizują się od razu. W przeciwnym razie przy użyciu i mniej więcej co 30 minut.
+- Aby szybciej widzieć zmiany, włącz w ustawieniach jednego z dwóch widżetów z listą opcję „Aktualizacja na żywo”: gdy telefon jest odblokowany, zmiany pojawiają się w ciągu kilku sekund. Gdy jest wyłączona, przycisk odświeżania u góry widżetu wczytuje listę ponownie.
 
 ## Bez połączenia
 
@@ -98,7 +101,7 @@ Cztery widżety umieszczają listę na ekranie głównym: przytrzymaj ekran gł�
 
 - Zegarek automatycznie przejmuje z telefonu połączenie, listy i sklepy.
 - W lewym górnym rogu zmieniasz listę – telefon zmienia ją razem z zegarkiem. Pośrodku widać liczbę pozostałych pozycji, „+” dodaje pozycję.
-- Dotknij pozycji, aby ją odhaczyć. „Usuń zakończone” na końcu listy usuwa odhaczone pozycje.
+- Dotknij pozycji, aby ją odhaczyć. „Usuń zakończone” na końcu listy usuwa odhaczone pozycje. Zakończone pozycje są zwinięte. Dotknij „Zakończone”, aby je pokazać.
 - Bez połączenia zegarek działa dalej z ostatnio wczytaną listą; kółko wokół liczby staje się pomarańczowe. Zmiany są wysyłane, gdy tylko połączenie wróci.
 - Kafelek pokazuje liczbę pozostałych pozycji bieżącej listy.
 

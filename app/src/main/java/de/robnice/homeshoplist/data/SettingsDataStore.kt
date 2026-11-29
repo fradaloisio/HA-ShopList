@@ -8,6 +8,7 @@ import de.robnice.homeshoplist.model.ListMarketLinks
 import de.robnice.homeshoplist.model.ShoppingArea
 import de.robnice.homeshoplist.model.ShoppingList
 import de.robnice.homeshoplist.model.ShoppingLists
+import de.robnice.homeshoplist.model.WatchListSelection
 import de.robnice.homeshoplist.model.ShoppingMarket
 import de.robnice.homeshoplist.model.ShoppingMarkets
 import kotlinx.coroutines.flow.Flow
@@ -136,6 +137,8 @@ class SettingsDataStore(private val context: Context) {
         private val OFFLINE_MODE = ListKeys.OFFLINE_MODE
         private val TODO_ENTITY = ListKeys.TODO_ENTITY
         private val TODO_LIST_NAME = stringPreferencesKey("todo_list_name")
+        /** When the list was last switched; decides between phone and watch. */
+        private val LIST_SELECTED_AT = longPreferencesKey("list_selected_at")
         /** Last loaded Home Assistant lists, so the list menu also works without a connection. */
         private val KNOWN_LISTS = stringPreferencesKey("known_lists")
         private val LAST_USED_AREA = stringPreferencesKey("last_used_area")
@@ -163,6 +166,10 @@ class SettingsDataStore(private val context: Context) {
 
     val todoEntity: Flow<String> = context.dataStore.data
         .map { it[TODO_ENTITY] ?: "todo.einkaufsliste" }
+
+    /** When the list was last switched (epoch millis), 0 if never. */
+    val listSelectedAt: Flow<Long> = context.dataStore.data
+        .map { it[LIST_SELECTED_AT] ?: 0L }
 
     val todoListName: Flow<String> = context.dataStore.data
         .map { it[TODO_LIST_NAME] ?: "" }
@@ -269,8 +276,39 @@ class SettingsDataStore(private val context: Context) {
         context.dataStore.edit {
             it[TODO_ENTITY] = list.id
             it[TODO_LIST_NAME] = list.name
+            it[LIST_SELECTED_AT] = System.currentTimeMillis()
             it.syncActiveMarketWithList()
         }
+    }
+
+    /**
+     * Takes over a list chosen on the watch at [watchSelectedAt], if that is still the latest
+     * choice (see [WatchListSelection]). Returns true if the list was switched.
+     */
+    suspend fun selectTodoListFromWatch(entity: String, watchSelectedAt: Long): Boolean {
+        var switched = false
+        context.dataStore.edit {
+            val known = ShoppingLists.decode(it[KNOWN_LISTS])
+            val selectedAt = it[LIST_SELECTED_AT] ?: 0L
+            switched = false
+            when (
+                WatchListSelection.of(it[TODO_ENTITY], selectedAt, known.map { list -> list.id }, entity, watchSelectedAt)
+            ) {
+                WatchListSelection.APPLY -> {
+                    it[TODO_ENTITY] = entity
+                    it[TODO_LIST_NAME] = known.firstOrNull { list -> list.id == entity }?.name ?: entity
+                    it[LIST_SELECTED_AT] = watchSelectedAt
+                    it.syncActiveMarketWithList()
+                    switched = true
+                }
+                WatchListSelection.SAME -> it[LIST_SELECTED_AT] = maxOf(selectedAt, watchSelectedAt)
+                // Counts as a newer choice of the phone, so the watch goes back to its list
+                WatchListSelection.UNKNOWN ->
+                    it[LIST_SELECTED_AT] = maxOf(System.currentTimeMillis(), watchSelectedAt)
+                WatchListSelection.OUTDATED -> Unit
+            }
+        }
+        return switched
     }
 
     /**
@@ -293,6 +331,7 @@ class SettingsDataStore(private val context: Context) {
             preferences[TODO_LIST_NAME] = target.name
             if (switched) {
                 switchedTo = target
+                preferences[LIST_SELECTED_AT] = System.currentTimeMillis()
                 preferences.syncActiveMarketWithList()
             }
         }

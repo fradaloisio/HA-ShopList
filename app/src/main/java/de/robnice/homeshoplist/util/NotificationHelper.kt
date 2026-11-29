@@ -23,7 +23,7 @@ object NotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Shopping Updates",
+                context.getString(R.string.notification_channel_items),
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             manager.createNotificationChannel(channel)
@@ -41,7 +41,7 @@ object NotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("Neuer Eintrag")
+            .setContentTitle(context.getString(R.string.new_item))
             .setLargeIcon(
                 BitmapFactory.decodeResource(
                     context.resources,

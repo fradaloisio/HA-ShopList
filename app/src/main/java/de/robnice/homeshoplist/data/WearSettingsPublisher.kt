@@ -77,6 +77,12 @@ object WearSettingsPublisher {
     /** Path of the message the watch sends when the list is switched there. */
     const val SELECT_LIST_PATH = "/select_list"
 
+    /**
+     * Path of the data item with the list chosen on the watch. Unlike the message it also arrives
+     * if phone and watch were not connected at that time.
+     */
+    const val SELECTED_LIST_PATH = "/selected_list"
+
     private suspend fun knownListsWithCurrent(dataStore: SettingsDataStore): List<ShoppingList> {
         val entity = dataStore.todoEntity.first()
         val name = dataStore.todoListName.first().ifBlank { entity }
@@ -123,8 +129,17 @@ object WearSettingsPublisher {
         val url = dataStore.haUrl.first()
         val token = dataStore.haToken.first()
         if (url.isBlank() || token.isBlank()) return
+        if (!WearAvailability.isAvailable(context)) {
+            Debug.log("WEAR: Play services not available, settings not published")
+            return
+        }
+
+        // Read before the list: if it is switched in between, the next publish has both values.
+        // The other way round, the old list would be sent as the newer choice
+        val listSelectedAt = dataStore.listSelectedAt.first()
 
         val request = PutDataMapRequest.create("/ha_settings").apply {
+            dataMap.putLong("list_selected_at", listSelectedAt)
             dataMap.putString("ha_url", url)
             dataMap.putString("ha_token", token)
             dataMap.putString("todo_entity", dataStore.todoEntity.first())
@@ -148,7 +163,7 @@ object WearSettingsPublisher {
             dataMap.putLong("timestamp", System.currentTimeMillis())
         }.asPutDataRequest().setUrgent()
 
-        // Best effort: without a paired watch or Play services this simply does nothing
+        // Best effort: without a paired watch this simply does nothing
         runCatching {
             Wearable.getDataClient(context.applicationContext).putDataItem(request)
                 .addOnSuccessListener { Debug.log("WEAR: settings published") }

@@ -289,6 +289,12 @@
     <string name="widget_added">Hinzugefügt: %1$s</string>
     <string name="widget_open_app">App öffnen</string>
     <string name="widget_settings_title">Widget-Einstellungen</string>
+    <string name="notification_channel_items">Neues auf der Einkaufsliste</string>
+    <string name="live_widgets_title">Live-Widgets</string>
+    <string name="live_widgets_text">Deine Einkaufsliste bleibt auf dem Startbildschirm aktuell</string>
+    <string name="widget_live_title">Live aktualisieren</string>
+    <string name="widget_live_hint">Zeigt Änderungen innerhalb von Sekunden, solange das Handy entsperrt ist. Die App läuft dann dauerhaft im Hintergrund, kann mehr Akku verbrauchen und zeigt eine dauerhafte Benachrichtigung. Diese kannst du in den Android-Einstellungen ausschalten. Ist Live aus, hat das Widget stattdessen einen Aktualisieren-Knopf.</string>
+    <string name="widget_refresh">Aktualisieren</string>
     <string name="widget_background_opacity">Deckkraft des Hintergrunds</string>
     <string name="widget_background_color">Hintergrundfarbe</string>
     <string name="widget_text_color">Textfarbe</string>

@@ -1,0 +1,174 @@
+<en-US>
+• New for list widgets: optional live updates within seconds, or a refresh button
+• Fixed: widgets could keep showing a loading circle after a restart
+• Watch: items ticked off and lists switched offline now sync reliably once the connection is back
+• Watch: completed items can be collapsed; crash and other fixes
+</en-US>
+<de-DE>
+• Neu für Listen-Widgets: auf Wunsch Live-Aktualisierung in Sekunden, sonst ein Aktualisieren-Knopf
+• Behoben: Widgets konnten nach einem Neustart beim Ladekreis hängen bleiben
+• Uhr: offline abgehakte Artikel und Listenwechsel werden nach dem Verbinden zuverlässig übertragen
+• Uhr: Erledigtes einklappbar; Absturz und weitere Fehler behoben
+</de-DE>
+<ar>
+• جديد لأدوات القائمة: تحديثات مباشرة اختيارية خلال ثوانٍ، أو زر للتحديث
+• تم الإصلاح: كان من الممكن أن تبقى الأدوات عالقة عند دائرة التحميل بعد إعادة التشغيل
+• الساعة: تتم الآن مزامنة العناصر المحددة وتبديل القوائم دون اتصال بشكل موثوق بعد عودة الاتصال
+• الساعة: يمكن طي العناصر المكتملة؛ إصلاح تعطل ومشكلات أخرى
+</ar>
+<cs-CZ>
+• Nové u widgetů se seznamem: volitelná živá aktualizace během sekund, jinak tlačítko pro obnovení
+• Opraveno: widgety mohly po restartu zůstat u kolečka načítání
+• Hodinky: položky odškrtnuté a seznamy přepnuté offline se po obnovení připojení spolehlivě synchronizují
+• Hodinky: hotové položky lze sbalit; opraven pád a další chyby
+</cs-CZ>
+<da-DK>
+• Nyt i listewidgets: valgfri liveopdatering på få sekunder, ellers en opdateringsknap
+• Rettet: widgets kunne blive ved med at vise indlæsningscirklen efter en genstart
+• Ur: varer afkrydset og lister skiftet offline synkroniseres nu pålideligt, når forbindelsen er tilbage
+• Ur: fuldførte varer kan foldes sammen; nedbrud og andre fejl rettet
+</da-DK>
+<es-419>
+• Nuevo en los widgets de lista: actualización en vivo opcional en segundos o botón para actualizar
+• Corregido: los widgets podían quedarse en el círculo de carga tras reiniciar
+• Reloj: los artículos marcados y los cambios de lista sin conexión ahora se sincronizan de forma confiable al reconectarse
+• Reloj: los completados se pueden contraer; se corrigió un cierre inesperado y otros errores
+</es-419>
+<es-ES>
+• Nuevo en los widgets de lista: actualización en directo opcional en segundos o botón para actualizar
+• Corregido: los widgets podían quedarse en el círculo de carga tras reiniciar
+• Reloj: los artículos marcados y los cambios de lista sin conexión ahora se sincronizan de forma fiable al reconectar
+• Reloj: los completados se pueden contraer; corregidos un cierre inesperado y otros errores
+</es-ES>
+<fi-FI>
+• Uutta listawidgeteissä: valinnainen reaaliaikainen päivitys sekunneissa tai päivityspainike
+• Korjattu: widgetit saattoivat jäädä latausympyrään uudelleenkäynnistyksen jälkeen
+• Kello: ilman yhteyttä merkityt tuotteet ja vaihdetut listat synkronoituvat nyt luotettavasti yhteyden palattua
+• Kello: valmiit tuotteet voi piilottaa; kaatuminen ja muita virheitä korjattu
+</fi-FI>
+<fr-FR>
+• Nouveau pour les widgets de liste : mise à jour en direct en option, sinon un bouton d’actualisation
+• Corrigé : après un redémarrage, les widgets pouvaient rester bloqués sur le cercle de chargement
+• Montre : articles cochés et listes changées hors connexion sont synchronisés de façon fiable au retour de la connexion
+• Montre : articles terminés repliables ; plantage et autres bugs corrigés
+</fr-FR>
+<hi-IN>
+• सूची विजेट में नया: वैकल्पिक लाइव अपडेट कुछ सेकंड में, नहीं तो रीफ़्रेश बटन
+• ठीक किया गया: रीस्टार्ट के बाद विजेट लोडिंग सर्कल पर अटक सकते थे
+• वॉच: ऑफ़लाइन चिह्नित आइटम और बदली गई सूचियाँ कनेक्शन लौटने पर अब भरोसेमंद रूप से सिंक होती हैं
+• वॉच: पूरे हुए आइटम छिपाए जा सकते हैं; क्रैश और अन्य सुधार
+</hi-IN>
+<hu-HU>
+• Új a listás widgetekben: választható élő frissítés másodpercek alatt, különben frissítés gomb
+• Javítva: újraindítás után a widgetek a betöltési körnél ragadhattak
+• Óra: az offline kipipált tételek és listaváltások a kapcsolat visszatérése után megbízhatóan szinkronizálódnak
+• Óra: a kész tételek összecsukhatók; összeomlás és más hibák javítva
+</hu-HU>
+<id>
+• Baru di widget daftar: pembaruan langsung opsional dalam hitungan detik, atau tombol segarkan
+• Diperbaiki: widget bisa terus menampilkan lingkaran pemuatan setelah dimulai ulang
+• Jam: item yang dicentang dan daftar yang diganti saat offline kini tersinkron dengan andal setelah terhubung kembali
+• Jam: item selesai bisa diciutkan; perbaikan crash dan masalah lain
+</id>
+<it-IT>
+• Novità nei widget con la lista: aggiornamento in tempo reale facoltativo, altrimenti un pulsante per aggiornare
+• Risolto: dopo un riavvio i widget potevano restare bloccati sul cerchio di caricamento
+• Orologio: articoli spuntati e cambi di lista offline ora si sincronizzano in modo affidabile al ritorno della connessione
+• Orologio: articoli completati comprimibili; corretti un arresto anomalo e altri errori
+</it-IT>
+<iw-IL>
+• חדש בווידג'טים של הרשימה: עדכון חי אופציונלי תוך שניות, או כפתור רענון
+• תוקן: ווידג'טים עלולים היו להיתקע בעיגול הטעינה לאחר הפעלה מחדש
+• שעון: פריטים שסומנו ורשימות שהוחלפו ללא חיבור מסתנכרנים כעת באופן אמין כשהחיבור חוזר
+• שעון: אפשר לכווץ פריטים שהושלמו; תוקנו קריסה ובעיות נוספות
+</iw-IL>
+<ja-JP>
+• リストのウィジェット：数秒で反映されるリアルタイム更新（任意）、または更新ボタン
+• 修正：再起動後にウィジェットが読み込み中のままになることがある問題
+• ウォッチ：オフラインでのチェックやリスト切り替えが、再接続後に確実に同期されるようになりました
+• ウォッチ：完了した項目を折りたたみ可能に、クラッシュなどの不具合を修正
+</ja-JP>
+<ko-KR>
+• 목록 위젯: 몇 초 만에 반영되는 실시간 업데이트(선택 사항) 또는 새로고침 버튼
+• 수정: 다시 시작한 후 위젯이 로딩 표시에서 멈추던 문제
+• 워치: 오프라인에서 체크한 항목과 바꾼 목록이 다시 연결되면 안정적으로 동기화됩니다
+• 워치: 완료된 항목 접기 가능, 앱 종료 문제 및 기타 오류 수정
+</ko-KR>
+<nl-NL>
+• Nieuw voor lijstwidgets: optioneel live bijwerken binnen seconden, anders een knop om te vernieuwen
+• Opgelost: widgets konden na een herstart blijven hangen op de laadcirkel
+• Horloge: offline afgevinkte items en gewisselde lijsten worden nu betrouwbaar gesynchroniseerd zodra de verbinding terug is
+• Horloge: voltooide items inklapbaar; crash en andere fouten verholpen
+</nl-NL>
+<no-NO>
+• Nytt i listemoduler: valgfri direkteoppdatering på sekunder, ellers en oppdateringsknapp
+• Rettet: moduler kunne bli stående med lastesirkelen etter omstart
+• Klokke: varer krysset av og lister byttet uten nett synkroniseres nå pålitelig når tilkoblingen er tilbake
+• Klokke: fullførte varer kan skjules; krasj og andre feil er rettet
+</no-NO>
+<pl-PL>
+• Nowość w widżetach z listą: opcjonalna aktualizacja na żywo w kilka sekund lub przycisk odświeżania
+• Naprawiono: po ponownym uruchomieniu widżety mogły zatrzymać się na kółku ładowania
+• Zegarek: pozycje odhaczone i listy zmienione offline są teraz niezawodnie synchronizowane po odzyskaniu połączenia
+• Zegarek: zakończone pozycje można zwinąć; naprawiono awarię i inne błędy
+</pl-PL>
+<pt-BR>
+• Novo nos widgets de lista: atualização ao vivo opcional em segundos ou botão para atualizar
+• Corrigido: após reiniciar, os widgets podiam ficar presos no círculo de carregamento
+• Relógio: itens marcados e listas trocadas offline agora são sincronizados com segurança quando a conexão volta
+• Relógio: itens concluídos podem ser recolhidos; falha e outros erros corrigidos
+</pt-BR>
+<ro>
+• Nou la widgeturile cu listă: actualizare live opțională în câteva secunde sau un buton de reîmprospătare
+• Remediat: după repornire, widgeturile puteau rămâne blocate la cercul de încărcare
+• Ceas: articolele bifate și listele schimbate offline se sincronizează acum fiabil după revenirea conexiunii
+• Ceas: articolele finalizate pot fi restrânse; au fost remediate o blocare și alte erori
+</ro>
+<ru-RU>
+• Новое в виджетах со списком: обновление в реальном времени по желанию или кнопка обновления
+• Исправлено: после перезапуска виджеты могли зависать на индикаторе загрузки
+• Часы: отметки и смена списка без сети теперь надёжно синхронизируются после восстановления связи
+• Часы: завершённые товары можно свернуть; исправлены сбой и другие ошибки
+</ru-RU>
+<sk>
+• Nové vo widgetoch so zoznamom: voliteľná živá aktualizácia v priebehu sekúnd, inak tlačidlo na obnovenie
+• Opravené: widgety mohli po reštarte zostať pri kruhu načítavania
+• Hodinky: položky odškrtnuté a zoznamy prepnuté offline sa po obnovení pripojenia spoľahlivo synchronizujú
+• Hodinky: hotové položky možno zbaliť; opravený pád a ďalšie chyby
+</sk>
+<sv-SE>
+• Nytt i listwidgetar: valfri liveuppdatering inom sekunder, annars en uppdateringsknapp
+• Åtgärdat: widgetar kunde fastna på laddningscirkeln efter en omstart
+• Klocka: varor som bockats av och listor som bytts offline synkas nu tillförlitligt när anslutningen är tillbaka
+• Klocka: klara varor kan fällas ihop; krasch och andra fel åtgärdade
+</sv-SE>
+<th>
+• ใหม่ในวิดเจ็ตรายการ: เลือกอัปเดตแบบเรียลไทม์ได้ภายในไม่กี่วินาที หรือใช้ปุ่มรีเฟรช
+• แก้ไขแล้ว: วิดเจ็ตอาจค้างที่วงกลมโหลดหลังรีสตาร์ท
+• นาฬิกา: รายการที่ติ๊กและการสลับรายการขณะออฟไลน์จะซิงค์อย่างน่าเชื่อถือเมื่อเชื่อมต่ออีกครั้ง
+• นาฬิกา: ย่อรายการที่เสร็จแล้วได้ แก้ไขแอปขัดข้องและข้อผิดพลาดอื่น ๆ
+</th>
+<tr-TR>
+• Liste widget'larında yeni: saniyeler içinde isteğe bağlı canlı güncelleme veya yenileme düğmesi
+• Düzeltildi: widget'lar yeniden başlatmadan sonra yükleme simgesinde takılabiliyordu
+• Saat: çevrimdışı işaretlenen ögeler ve değiştirilen listeler bağlantı gelince artık güvenilir şekilde eşitleniyor
+• Saat: tamamlanan ögeler daraltılabilir; çökme ve diğer hatalar düzeltildi
+</tr-TR>
+<uk>
+• Нове у віджетах зі списком: оновлення наживо за бажанням або кнопка оновлення
+• Виправлено: після перезапуску віджети могли зависати на індикаторі завантаження
+• Годинник: позначки та зміна списку без мережі тепер надійно синхронізуються після відновлення зв’язку
+• Годинник: виконані товари можна згорнути; виправлено збій та інші помилки
+</uk>
+<vi>
+• Mới cho tiện ích danh sách: tùy chọn cập nhật trực tiếp trong vài giây, hoặc nút làm mới
+• Đã sửa: tiện ích có thể bị kẹt ở vòng tròn tải sau khi khởi động lại
+• Đồng hồ: các mục đã đánh dấu và danh sách đã chuyển khi ngoại tuyến nay được đồng bộ ổn định khi có kết nối lại
+• Đồng hồ: có thể thu gọn mục đã hoàn thành; sửa lỗi dừng đột ngột và các lỗi khác
+</vi>
+<zh-CN>
+• 清单小部件新增：可选实时更新（数秒内显示变化），或使用刷新按钮
+• 修复：重启后小部件可能一直停留在加载圆圈
+• 手表：离线勾选的条目和切换的清单现在会在恢复连接后可靠同步
+• 手表：可折叠已完成条目；修复崩溃及其他问题
+</zh-CN>

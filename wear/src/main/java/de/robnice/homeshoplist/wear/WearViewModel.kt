@@ -7,9 +7,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import androidx.wear.tiles.TileService
 import de.robnice.homeshoplist.wear.data.HaWearClient
+import de.robnice.homeshoplist.wear.data.SyncQueue
 import de.robnice.homeshoplist.wear.data.WearListSync
 import de.robnice.homeshoplist.wear.tile.TileRefreshWorker
 import de.robnice.homeshoplist.wear.model.WearAreaOption
@@ -19,13 +21,14 @@ import de.robnice.homeshoplist.wear.model.todoEntityTitle
 import de.robnice.homeshoplist.wear.tile.ShoppingTileService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 class WearViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         /** Must match WearSettingsPublisher on the phone. */
         const val SELECT_LIST_PATH = "/select_list"
+        /** Must match WearSettingsPublisher on the phone. */
+        const val SELECTED_LIST_PATH = "/selected_list"
         private const val MAX_ADD_SUGGESTIONS = 10
     }
 
@@ -55,6 +58,7 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
     val knownLists = _knownLists.asStateFlow()
     val currentEntity: String? get() = activeSettings?.entity
 
+    private val syncQueue = SyncQueue(viewModelScope, ::sync)
     private var haClient: HaWearClient? = null
     private var listSync: WearListSync? = null
     private var activeSettings: WearSettingsStore.WearSettings? = null
@@ -118,7 +122,7 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
     private fun initClient(url: String, token: String, entity: String) {
         val settings = WearSettingsStore.WearSettings(url, token, entity)
         haClient = HaWearClient(url, token, entity)
-        val sync = WearListSync(getApplication(), settings)
+        val sync = WearListSync(getApplication<Application>(), settings)
         listSync = sync
         activeSettings = settings
         _listName.value = currentListName()
@@ -141,8 +145,22 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
     fun selectList(option: WearListOption) {
         val settings = activeSettings ?: return
         if (option.id == settings.entity) return
-        settingsStore.saveSettings(settings.url, settings.token, option.id, option.name)
+        val selectedAt = System.currentTimeMillis()
+        settingsStore.selectList(settings, option, selectedAt)
+        publishSelectedList(option.id, selectedAt)
+        // For older phone apps; only arrives if the phone is connected right now
         sendToPhone(SELECT_LIST_PATH, option.id)
+    }
+
+    /** A data item, so the phone also gets it later if it is not connected right now. */
+    private fun publishSelectedList(entity: String, selectedAt: Long) {
+        runCatching {
+            val request = PutDataMapRequest.create(SELECTED_LIST_PATH).apply {
+                dataMap.putString("todo_entity", entity)
+                dataMap.putLong("selected_at", selectedAt)
+            }.asPutDataRequest().setUrgent()
+            Wearable.getDataClient(getApplication<Application>()).putDataItem(request)
+        }
     }
 
     private fun sendToPhone(path: String, value: String) {
@@ -164,14 +182,19 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
         settingsStore.getListName() ?: settingsStore.getSettings()?.entity?.let(::todoEntityTitle)
 
     fun refresh() {
-        runSync(fetch = true)
+        syncQueue.request(fetch = true)
+    }
+
+    /** Does nothing while a sync is running, so refreshes do not pile up on a slow network. */
+    fun refreshPeriodically() {
+        syncQueue.requestIfIdle(fetch = true)
     }
 
     fun toggleItem(item: WearShoppingItem) {
         val sync = listSync ?: return
         _items.value = sync.toggle(item, !item.complete)
         publishOpenCount()
-        runSync(fetch = false)
+        syncQueue.request(fetch = false)
     }
 
     /** Products offered when adding: most used first, without items that are already open. */
@@ -199,7 +222,7 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
         val sync = listSync ?: return
         _items.value = sync.add(name, areaKey)
         publishOpenCount()
-        runSync(fetch = true)
+        syncQueue.request(fetch = true)
     }
 
     fun clearCompleted() {
@@ -207,31 +230,32 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
         if (_items.value.none { it.complete }) return
         _items.value = sync.clearCompleted()
         publishOpenCount()
-        runSync(fetch = false)
+        syncQueue.request(fetch = false)
     }
 
     /** Sends queued changes (and reloads); if that fails, they are sent once a connection is back. */
-    private fun runSync(fetch: Boolean) {
+    private suspend fun sync(fetch: Boolean) {
         val client = haClient ?: return
         val sync = listSync ?: return
-        viewModelScope.launch {
-            if (fetch) _isLoading.value = true
-            try {
-                val result = sync.sync(client, fetch)
+        if (fetch) _isLoading.value = true
+        try {
+            val result = sync.sync(client, fetch)
+            // Otherwise the list was switched meanwhile: its own sync follows, this is the old one
+            if (sync === listSync) {
                 _items.value = result.items
                 _isOffline.value = !result.online
                 _error.value = null
                 publishOpenCount()
-                if (sync.hasPendingChanges()) {
-                    runCatching { TileRefreshWorker.scheduleSync(getApplication()) }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _error.value = e.message
-            } finally {
-                if (fetch) _isLoading.value = false
             }
+            if (sync.hasPendingChanges()) {
+                runCatching { TileRefreshWorker.scheduleSync(getApplication()) }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (sync === listSync) _error.value = e.message
+        } finally {
+            if (fetch) _isLoading.value = false
         }
     }
 

@@ -120,6 +120,7 @@ class MainActivity : androidx.activity.ComponentActivity() {
     override fun onStart() {
         super.onStart()
         HaRuntime.uiVisible = true
+        de.robnice.homeshoplist.widget.LiveWidgets.syncInBackground(applicationContext, "app opened")
     }
 
     override fun onStop() {
@@ -427,7 +428,8 @@ fun ShoppingScreen(
 
     LaunchedEffect(activeRepo) {
         activeRepo.reconnected.collect { ts ->
-            if (ts == 0L) return@collect
+            // Live widgets also reconnect while the app is in the background
+            if (ts == 0L || !HaRuntime.uiVisible) return@collect
 
             Toast.makeText(
                 context,
@@ -447,14 +449,19 @@ fun ShoppingScreen(
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    activeRepo.setBackgroundMode(false)
                     activeRepo.setReconnectAllowed(true)
                     viewModel.ensureConnection()
                 }
 
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
-                    activeRepo.setReconnectAllowed(false)
-                    if (!notificationsEnabled) {
-                        activeRepo.disconnect()
+                    activeRepo.setBackgroundMode(true)
+                    // The live widgets keep using the connection and release it themselves
+                    if (!de.robnice.homeshoplist.widget.LiveWidgets.active) {
+                        activeRepo.setReconnectAllowed(false)
+                        if (!notificationsEnabled) {
+                            activeRepo.disconnect()
+                        }
                     }
                 }
 

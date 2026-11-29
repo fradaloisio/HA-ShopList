@@ -46,6 +46,12 @@ class WearSettingsStore(context: Context) {
             .apply()
     }
 
+    /** List switched on the watch at [selectedAt]; kept until the phone confirms it or has a newer one. */
+    fun selectList(settings: WearSettings, option: WearListOption, selectedAt: Long) {
+        prefs.edit().putLong(KEY_SELECTED_AT, selectedAt).apply()
+        saveSettings(settings.url, settings.token, option.id, option.name)
+    }
+
     /** Lists the phone knows, for switching the list on the watch. */
     fun getKnownLists(): List<WearListOption> = WearSelectionCodec.decodeLists(prefs.getString("known_lists", null))
 
@@ -57,8 +63,32 @@ class WearSettingsStore(context: Context) {
         val url = dataMap.getString("ha_url")?.takeIf { it.isNotBlank() } ?: return false
         val token = dataMap.getString("ha_token")?.takeIf { it.isNotBlank() } ?: return false
         val entity = dataMap.getString("todo_entity")?.takeIf { it.isNotBlank() } ?: return false
-        saveSettings(url, token, entity, dataMap.getString("todo_list_name"))
-        val editor = prefs.edit()
+        // The watch reads the last settings of the phone again at every start, also without
+        // connection. Once applied, they must not undo a list switched on the watch since then.
+        val timestamp = dataMap.getLong("timestamp", 0L)
+        val alreadyApplied = timestamp != 0L && timestamp == prefs.getLong("applied_timestamp", 0L)
+        val current = getSettings()
+        if (!alreadyApplied || current == null) {
+            val keepList = current != null && keepsWatchList(
+                watchEntity = current.entity,
+                watchSelectedAt = prefs.getLong(KEY_SELECTED_AT, 0L),
+                phoneEntity = entity,
+                // Older phone apps do not send it
+                phoneSelectedAt = if (dataMap.containsKey("list_selected_at")) {
+                    dataMap.getLong("list_selected_at")
+                } else {
+                    null
+                },
+                sameServer = current.url == url
+            )
+            if (current != null && keepList) {
+                saveSettings(url, token, current.entity, getListName())
+            } else {
+                prefs.edit().remove(KEY_SELECTED_AT).apply()
+                saveSettings(url, token, entity, dataMap.getString("todo_list_name"))
+            }
+        }
+        val editor = prefs.edit().putLong("applied_timestamp", timestamp)
         dataMap.getString("list_display_mode")?.let { editor.putString("list_display_mode", it) }
         dataMap.getString("area_order")?.let { editor.putString("area_order", it) }
         dataMap.getString("known_lists")?.let { editor.putString("known_lists", it) }
@@ -67,6 +97,24 @@ class WearSettingsStore(context: Context) {
         dataMap.getString("list_market_areas")?.let { editor.putString("list_market_areas", it) }
         editor.apply()
         return true
+    }
+
+    companion object {
+        /** Time of a list switch on the watch that the phone has not confirmed yet. */
+        private const val KEY_SELECTED_AT = "list_selected_at"
+
+        /** Whether a list chosen on the watch stays although the phone sends another one. */
+        internal fun keepsWatchList(
+            watchEntity: String,
+            watchSelectedAt: Long,
+            phoneEntity: String,
+            phoneSelectedAt: Long?,
+            sameServer: Boolean
+        ): Boolean =
+            sameServer &&
+                phoneEntity != watchEntity &&
+                phoneSelectedAt != null &&
+                watchSelectedAt > phoneSelectedAt
     }
 
     /** Most used products of the phone, for adding items on the watch. */

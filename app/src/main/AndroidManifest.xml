@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -23,6 +27,23 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Google Play reviews this description together with the declaration in the Play Console -->
+        <service
+            android:name=".widget.LiveWidgetService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a shopping list widget on the home screen up to date in real time. The user turns this on with the switch “Live updates” in the settings of the widget; it is off by default. While the phone is unlocked, the service uses a WebSocket connection to the user's own Home Assistant server, so items that household members add or tick off appear in the widget within seconds. The service stops when the user turns the switch off or removes the widget. No other foreground service type covers this, and deferred background work would show an outdated shopping list." />
+        </service>
+        <receiver
+            android:name=".widget.LiveWidgetStartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".WearSettingsSyncService"
             android:exported="true">
@@ -35,6 +56,13 @@
                 <data
                     android:host="*"
                     android:pathPrefix="/select_"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/selected_list"
                     android:scheme="wear" />
             </intent-filter>
         </service>

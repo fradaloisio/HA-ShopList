@@ -86,7 +86,10 @@ Vier Widgets bringen die Liste auf den Startbildschirm: lange auf den Startbilds
 - Das Symbol neben dem Feld wählt die Kategorie für neue Artikel.
 - Ein Tipp auf den Listennamen wechselt die Liste. Der Wechsel gilt für die App und alle Widgets.
 - Haus und Pfeil oben rechts öffnen die App.
+- Ein Tipp auf „Erledigt“ klappt die erledigten Artikel aus und wieder ein.
+- Farben und Deckkraft stellst du für jedes Widget beim Hinzufügen ein. Später geht das über das Widget-Menü, wenn dein Launcher es unterstützt.
 - Solange die App läuft, aktualisieren sich die Widgets sofort. Sonst beim Antippen und etwa alle 30 Minuten.
+- Für schnellere Änderungen gibt es bei „Einkaufsliste“ und „Liste“ in den Widget-Einstellungen den Schalter „Live aktualisieren“: Solange das Handy entsperrt ist, erscheinen Änderungen innerhalb von Sekunden. Ist er aus, lädt der Aktualisieren-Knopf oben im Widget die Liste neu.
 
 ## Ohne Verbindung
 
@@ -98,7 +101,7 @@ Vier Widgets bringen die Liste auf den Startbildschirm: lange auf den Startbilds
 
 - Die Uhr übernimmt Verbindung, Listen und Märkte automatisch vom Handy.
 - Oben links wechselst du die Liste – das Handy wechselt mit. In der Mitte steht die Zahl der offenen Artikel, „+“ fügt einen Artikel hinzu.
-- Ein Tipp auf einen Artikel hakt ihn ab. „Erledigte löschen“ am Ende der Liste entfernt die erledigten Artikel.
+- Ein Tipp auf einen Artikel hakt ihn ab. „Erledigte löschen“ am Ende der Liste entfernt die erledigten Artikel. Erledigte Artikel sind eingeklappt. Ein Tipp auf „Erledigt“ zeigt sie an.
 - Ohne Verbindung arbeitet die Uhr mit der zuletzt geladenen Liste weiter; der Kreis um die Zahl wird dann orange. Änderungen werden gesendet, sobald die Verbindung wieder steht.
 - Die Kachel zeigt die Zahl der offenen Artikel der aktuellen Liste.
 

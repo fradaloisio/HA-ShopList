@@ -86,7 +86,10 @@ Quattro widget portano la lista nella schermata Home: tieni premuto sulla scherm
 - Il simbolo accanto al campo sceglie la categoria dei nuovi elementi.
 - Un tocco sul nome della lista cambia lista. Il cambio vale per l’app e per tutti i widget.
 - La casa e la freccia in alto a destra aprono l’app.
+- Un tocco su «Completati» espande gli articoli completati e li comprime di nuovo.
+- Imposta colori e opacità di ogni widget quando lo aggiungi, o in seguito dal menu del widget se il tuo launcher lo supporta.
 - Finché l’app è in esecuzione, i widget si aggiornano subito. Altrimenti quando li usi e circa ogni 30 minuti.
+- Per vedere prima le modifiche, i due widget con la lista hanno l’opzione «Aggiornamento in tempo reale» nelle impostazioni: mentre il telefono è sbloccato, le modifiche appaiono in pochi secondi. Se è disattivata, il pulsante di aggiornamento in alto ricarica la lista.
 
 ## Offline
 
@@ -98,7 +101,7 @@ Quattro widget portano la lista nella schermata Home: tieni premuto sulla scherm
 
 - L’orologio riprende automaticamente dal telefono connessione, liste e negozi.
 - In alto a sinistra cambi lista; il telefono la cambia insieme. Al centro vedi il numero di articoli ancora da prendere; «+» aggiunge un articolo.
-- Tocca un articolo per spuntarlo. «Elimina completati» in fondo alla lista rimuove gli articoli spuntati.
+- Tocca un articolo per spuntarlo. «Elimina completati» in fondo alla lista rimuove gli articoli spuntati. Gli articoli completati sono compressi. Tocca «Completati» per mostrarli.
 - Senza connessione l’orologio continua con l’ultima lista caricata; il cerchio intorno al numero diventa arancione. Le modifiche vengono inviate appena la connessione torna.
 - Il riquadro mostra il numero di articoli ancora da prendere della lista attuale.
 

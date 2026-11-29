@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Erledigte löschen?</string>
     <string name="cancel">Abbrechen</string>
     <string name="delete">Löschen</string>
+    <string name="completed_count">Erledigt (%1$d)</string>
     <string name="cd_delete_completed">Erledigte löschen</string>
     <string name="setup_hint">„Einkaufsliste“ auf dem Handy öffnen – Einstellungen werden automatisch übertragen.</string>
     <string name="tile_setup">Handy-App öffnen</string>

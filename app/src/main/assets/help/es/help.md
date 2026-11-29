@@ -86,7 +86,10 @@ Cuatro widgets llevan la lista a la pantalla de inicio: mantén pulsada la panta
 - El símbolo junto al campo elige la categoría de los nuevos elementos.
 - Un toque en el nombre de la lista cambia la lista. El cambio se aplica a la app y a todos los widgets.
 - La casa y la flecha arriba a la derecha abren la app.
+- Al tocar «Completados» se despliegan los artículos completados y se vuelven a contraer.
+- Ajusta los colores y la opacidad de cada widget al añadirlo, o después desde el menú del widget si tu launcher lo permite.
 - Mientras la app está en marcha, los widgets se actualizan al instante. Si no, al usarlos y aproximadamente cada 30 minutos.
+- Para ver los cambios antes, los dos widgets con la lista tienen la opción «Actualizar en directo» en sus ajustes: mientras el teléfono está desbloqueado, los cambios aparecen en segundos. Si está desactivada, el botón de actualizar de la parte superior vuelve a cargar la lista.
 
 ## Sin conexión
 
@@ -98,7 +101,7 @@ Cuatro widgets llevan la lista a la pantalla de inicio: mantén pulsada la panta
 
 - El reloj toma la conexión, las listas y las tiendas del teléfono automáticamente.
 - Arriba a la izquierda cambias de lista; el teléfono cambia también. En el centro ves el número de artículos pendientes; «+» añade un artículo.
-- Toca un artículo para marcarlo. «Borrar completados» al final de la lista quita los artículos marcados.
+- Toca un artículo para marcarlo. «Borrar completados» al final de la lista quita los artículos marcados. Los artículos completados están contraídos. Toca «Completados» para mostrarlos.
 - Sin conexión, el reloj sigue funcionando con la última lista cargada; el círculo alrededor del número se vuelve naranja. Los cambios se envían en cuanto vuelve la conexión.
 - El mosaico muestra el número de artículos pendientes de la lista actual.
 

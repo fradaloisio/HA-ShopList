@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Видалити виконані?</string>
     <string name="cancel">Скасувати</string>
     <string name="delete">Видалити</string>
+    <string name="completed_count">Виконано (%1$d)</string>
     <string name="cd_delete_completed">Очистити виконані</string>
     <string name="setup_hint">Відкрийте «Список покупок» на телефоні – налаштування передадуться автоматично.</string>
     <string name="tile_setup">Відкрити додаток</string>

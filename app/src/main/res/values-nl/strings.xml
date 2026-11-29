@@ -289,6 +289,12 @@
     <string name="widget_added">Toegevoegd: %1$s</string>
     <string name="widget_open_app">App openen</string>
     <string name="widget_settings_title">Widgetinstellingen</string>
+    <string name="notification_channel_items">Updates van de boodschappenlijst</string>
+    <string name="live_widgets_title">Livewidgets</string>
+    <string name="live_widgets_text">Je boodschappenlijst blijft actueel op het startscherm</string>
+    <string name="widget_live_title">Live bijwerken</string>
+    <string name="widget_live_hint">Toont wijzigingen binnen enkele seconden zolang de telefoon ontgrendeld is. De app blijft dan op de achtergrond actief, kan meer batterij verbruiken en toont een permanente melding, die je kunt uitschakelen in de meldingsinstellingen van Android. Als dit uit staat, heeft de widget een knop om te vernieuwen.</string>
+    <string name="widget_refresh">Vernieuwen</string>
     <string name="widget_background_opacity">Dekking van de achtergrond</string>
     <string name="widget_background_color">Achtergrondkleur</string>
     <string name="widget_text_color">Tekstkleur</string>

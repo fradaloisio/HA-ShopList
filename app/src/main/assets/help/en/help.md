@@ -86,7 +86,10 @@ Four widgets bring the list to your home screen: long-press the home screen → 
 - The symbol next to the field chooses the category for new items.
 - A tap on the list name switches the list. The switch applies to the app and all widgets.
 - The house and the arrow at the top right open the app.
+- A tap on “Completed” expands the completed items and collapses them again.
+- Set the colors and opacity of each widget when adding it, or later from the widget menu if your launcher supports it.
 - While the app is running, the widgets update right away. Otherwise they update when you use them and about every 30 minutes.
+- For faster changes, “Shopping list” and “List” have the switch “Live updates” in the widget settings: while the phone is unlocked, changes appear within seconds. When it is off, the refresh button at the top of the widget loads the list again.
 
 ## Offline
 
@@ -98,7 +101,7 @@ Four widgets bring the list to your home screen: long-press the home screen → 
 
 - The watch takes the connection, lists and stores from the phone automatically.
 - At the top left you switch the list – the phone switches too. In the middle you see the number of open items; “+” adds an item.
-- Tap an item to tick it off. “Delete completed” at the end of the list removes the completed items.
+- Tap an item to tick it off. “Delete completed” at the end of the list removes the completed items. Completed items are collapsed. Tap “Completed” to show them.
 - Without a connection the watch keeps working with the last loaded list; the circle around the number turns orange. Changes are sent as soon as the connection is back.
 - The tile shows the number of open items of the current list.
 

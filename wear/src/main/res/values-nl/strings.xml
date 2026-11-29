@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Voltooide verwijderen?</string>
     <string name="cancel">Annuleren</string>
     <string name="delete">Verwijderen</string>
+    <string name="completed_count">Voltooid (%1$d)</string>
     <string name="cd_delete_completed">Voltooide items wissen</string>
     <string name="setup_hint">Open &quot;Boodschappenlijst&quot; op je telefoon – instellingen worden automatisch overgedragen.</string>
     <string name="tile_setup">Telefoon-app openen</string>

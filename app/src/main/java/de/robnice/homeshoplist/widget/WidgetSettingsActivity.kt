@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -91,20 +94,25 @@ class WidgetSettingsActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val glanceId = GlanceAppWidgetManager(this@WidgetSettingsActivity).getGlanceIdBy(appWidgetId)
-            val saved = WidgetStyle.from(
-                getAppWidgetState(this@WidgetSettingsActivity, PreferencesGlanceStateDefinition, glanceId)
-            )
+            val state = getAppWidgetState(this@WidgetSettingsActivity, PreferencesGlanceStateDefinition, glanceId)
+            val saved = WidgetStyle.from(state)
+            val savedLive = state[LiveUpdatesState] ?: false
             setContent {
                 HomeAsssistantShoppingListTheme {
                     WidgetSettingsDialog(
                         initialStyle = saved,
+                        initialLive = savedLive,
                         hasList = hasList,
                         onCancel = ::finish,
-                        onSave = { style ->
+                        onSave = { style, live ->
                             lifecycleScope.launch {
-                                updateAppWidgetState(this@WidgetSettingsActivity, glanceId) { style.writeTo(it) }
+                                updateAppWidgetState(this@WidgetSettingsActivity, glanceId) {
+                                    style.writeTo(it)
+                                    if (hasList) it[LiveUpdatesState] = live
+                                }
                                 widget.update(this@WidgetSettingsActivity, glanceId)
                                 WidgetConnection.connectInBackground(applicationContext)
+                                LiveWidgets.syncInBackground(applicationContext, "widget settings")
                                 setResult(RESULT_OK, result)
                                 finish()
                             }
@@ -164,10 +172,12 @@ private fun WidgetStyle.colorOrDefault(color: WidgetColor, dark: Boolean): Color
 @Composable
 private fun WidgetSettingsDialog(
     initialStyle: WidgetStyle,
+    initialLive: Boolean,
     hasList: Boolean,
     onCancel: () -> Unit,
-    onSave: (WidgetStyle) -> Unit
+    onSave: (WidgetStyle, Boolean) -> Unit
 ) {
+    var live by rememberSaveable { mutableStateOf(initialLive) }
     var style by rememberSaveable(stateSaver = WidgetStyleSaver) { mutableStateOf(initialStyle) }
     // The mode whose colours are edited and shown in the preview; starts with the current one
     val systemDark = isSystemInDarkTheme()
@@ -187,6 +197,10 @@ private fun WidgetSettingsDialog(
                         .padding(top = 12.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    if (hasList) {
+                        LiveSetting(live, onChange = { live = it })
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    }
                     OpacitySetting(
                         label = stringResource(R.string.widget_background_opacity),
                         value = style.backgroundOpacity,
@@ -244,11 +258,30 @@ private fun WidgetSettingsDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(style) }) { Text(stringResource(R.string.save)) } },
+        confirmButton = { Button(onClick = { onSave(style, live) }) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             TextButton(onClick = onCancel) { Text(stringResource(android.R.string.cancel)) }
         }
     )
+}
+
+@Composable
+private fun LiveSetting(live: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = live, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SettingLabel(
+            label = stringResource(R.string.widget_live_title),
+            hint = stringResource(R.string.widget_live_hint),
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = live, onCheckedChange = null)
+    }
 }
 
 @Composable

@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Удалить завершённые?</string>
     <string name="cancel">Отмена</string>
     <string name="delete">Удалить</string>
+    <string name="completed_count">Завершённые (%1$d)</string>
     <string name="cd_delete_completed">Очистить завершённые</string>
     <string name="setup_hint">Откройте «Список покупок» на телефоне – настройки передадутся автоматически.</string>
     <string name="tile_setup">Открыть приложение</string>

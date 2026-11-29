@@ -20,7 +20,9 @@ env:
   WEAR_TRACKS: |
     gt=wear:alpha
     p=wear:production
-  PLAY_RELEASE_STATUS: completed
+  # 1.17.3 is the first version with a foreground service. It is only uploaded as a draft, so it can be sent for
+  # review together with the declaration in the Play Console. All other versions are rolled out right away.
+  PLAY_RELEASE_STATUS: ${{ (github.ref_name == 'v1.17.3-gt' || github.ref_name == 'v1.17.3-p') && 'draft' || 'completed' }}
   STORE_DIR: store/playstore
 
 jobs:
