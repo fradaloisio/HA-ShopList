@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Delete completed?</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
+    <string name="completed_count">Completed (%1$d)</string>
     <string name="cd_delete_completed">Delete completed</string>
     <string name="setup_hint">Open “Shopping List” on your phone – settings will be transferred automatically.</string>
     <string name="tile_setup">Open phone app</string>

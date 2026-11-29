@@ -289,6 +289,12 @@
     <string name="widget_added">Added: %1$s</string>
     <string name="widget_open_app">Open app</string>
     <string name="widget_settings_title">Widget settings</string>
+    <string name="notification_channel_items">Shopping list updates</string>
+    <string name="live_widgets_title">Live widgets</string>
+    <string name="live_widgets_text">Your shopping list stays up to date on the home screen</string>
+    <string name="widget_live_title">Live updates</string>
+    <string name="widget_live_hint">Shows changes within seconds while the phone is unlocked. The app then keeps running in the background, may use more battery and shows a permanent notification, which you can turn off in the notification settings of Android. When off, the widget has a refresh button instead.</string>
+    <string name="widget_refresh">Refresh</string>
     <string name="widget_background_opacity">Background opacity</string>
     <string name="widget_background_color">Background color</string>
     <string name="widget_text_color">Text color</string>

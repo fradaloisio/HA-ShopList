@@ -14,6 +14,7 @@ class WearListStatePublisher(context: Context) {
     private val appContext = context.applicationContext
 
     fun publish(todoEntity: String, openCount: Int, totalCount: Int) {
+        if (!WearAvailability.isAvailable(appContext)) return
         runCatching {
             val request = PutDataMapRequest.create(PATH).apply {
                 dataMap.putString("todo_entity", todoEntity)

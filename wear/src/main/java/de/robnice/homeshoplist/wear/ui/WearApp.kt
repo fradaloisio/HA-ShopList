@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.SyncProblem
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +124,7 @@ fun WearApp(viewModel: WearViewModel, demoAddName: String? = null) {
     LaunchedEffect(hasSettings) {
         if (hasSettings) {
             while (true) {
-                viewModel.refresh()
+                viewModel.refreshPeriodically()
                 delay(8_000)
             }
         }
@@ -137,6 +140,13 @@ fun WearApp(viewModel: WearViewModel, demoAddName: String? = null) {
     val listName by viewModel.listName.collectAsState()
     val knownLists by viewModel.knownLists.collectAsState()
     var picker by remember { mutableStateOf<WearPicker?>(null) }
+    // Collapsed at first and again once nothing is completed anymore, like on the phone.
+    // Kept here, as the list screen goes away while e.g. a list is chosen
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    val hasCompleted = items.any { it.complete }
+    LaunchedEffect(hasCompleted) {
+        if (!hasCompleted) completedExpanded = false
+    }
     // Name entered for a new item whose category is still to be chosen
     var pendingAddName by remember { mutableStateOf(demoAddName) }
     val addItemLabel = stringResource(R.string.add_item)
@@ -223,6 +233,8 @@ fun WearApp(viewModel: WearViewModel, demoAddName: String? = null) {
                 areaOrder = areaOrder,
                 onToggle = viewModel::toggleItem,
                 onClearCompleted = viewModel::clearCompleted,
+                completedExpanded = completedExpanded,
+                onCompletedExpandedChange = { completedExpanded = it },
                 listState = listState
             )
         }
@@ -243,6 +255,8 @@ private fun ShoppingListScreen(
     areaOrder: String,
     onToggle: (WearShoppingItem) -> Unit,
     onClearCompleted: () -> Unit,
+    completedExpanded: Boolean,
+    onCompletedExpandedChange: (Boolean) -> Unit,
     listState: ScalingLazyListState
 ) {
     val unchecked = items.filter { !it.complete }
@@ -343,8 +357,35 @@ private fun ShoppingListScreen(
         }
 
         // Completed items always flat at the bottom
-        items(checked, key = { "checked_${it.id}" }) { item ->
-            ItemChip(item = item, onToggle = { onToggle(item) })
+        if (checked.isNotEmpty()) {
+            item(key = "completed_header") {
+                Chip(
+                    onClick = { onCompletedExpandedChange(!completedExpanded) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    colors = ChipDefaults.secondaryChipColors(),
+                    label = {
+                        Text(
+                            text = stringResource(R.string.completed_count, checked.size),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = if (completedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(ChipDefaults.IconSize)
+                        )
+                    }
+                )
+            }
+        }
+        if (completedExpanded) {
+            items(checked, key = { "checked_${it.id}" }) { item ->
+                ItemChip(item = item, onToggle = { onToggle(item) })
+            }
         }
 
         if (checked.isNotEmpty()) {

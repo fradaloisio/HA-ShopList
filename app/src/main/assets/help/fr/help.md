@@ -86,7 +86,10 @@ Quatre widgets placent la liste sur l’écran d’accueil : appui long sur l’
 - Le symbole à côté du champ choisit la catégorie des nouveaux éléments.
 - Un appui sur le nom de la liste change de liste. Le changement s’applique à l’app et à tous les widgets.
 - La maison et la flèche en haut à droite ouvrent l’app.
+- Touchez « Terminés » pour déplier les articles terminés, puis les replier.
+- Réglez les couleurs et l’opacité de chaque widget lors de son ajout, ou plus tard dans le menu du widget si votre lanceur le permet.
 - Tant que l’app tourne, les widgets se mettent à jour immédiatement. Sinon, lorsque vous les utilisez et environ toutes les 30 minutes.
+- Pour voir les changements plus vite, les deux widgets avec la liste ont l’option « Mise à jour en direct » dans leurs paramètres : tant que le téléphone est déverrouillé, les modifications apparaissent en quelques secondes. Sinon, le bouton d’actualisation en haut du widget recharge la liste.
 
 ## Hors ligne
 
@@ -98,7 +101,7 @@ Quatre widgets placent la liste sur l’écran d’accueil : appui long sur l’
 
 - La montre reprend automatiquement la connexion, les listes et les magasins du téléphone.
 - En haut à gauche, vous changez de liste ; le téléphone suit. Au centre, vous voyez le nombre d’articles restants ; « + » ajoute un article.
-- Touchez un article pour le cocher. « Supprimer les éléments terminés » en fin de liste retire les articles cochés.
+- Touchez un article pour le cocher. « Supprimer les éléments terminés » en fin de liste retire les articles cochés. Les articles terminés sont repliés. Touchez « Terminés » pour les afficher.
 - Sans connexion, la montre continue avec la dernière liste chargée ; le cercle autour du nombre devient orange. Les modifications sont envoyées dès que la connexion revient.
 - La vignette affiche le nombre d’articles restants de la liste actuelle.
 

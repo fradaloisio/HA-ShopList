@@ -289,6 +289,12 @@
     <string name="widget_added">Ajouté : %1$s</string>
     <string name="widget_open_app">Ouvrir l’app</string>
     <string name="widget_settings_title">Paramètres du widget</string>
+    <string name="notification_channel_items">Nouveautés de la liste de courses</string>
+    <string name="live_widgets_title">Widgets en direct</string>
+    <string name="live_widgets_text">Votre liste de courses reste à jour sur l’écran d’accueil</string>
+    <string name="widget_live_title">Mise à jour en direct</string>
+    <string name="widget_live_hint">Affiche les modifications en quelques secondes tant que le téléphone est déverrouillé. L’app reste alors active en arrière-plan, peut consommer plus de batterie et affiche une notification permanente, que vous pouvez désactiver dans les paramètres de notification d’Android. Sinon, le widget a un bouton d’actualisation.</string>
+    <string name="widget_refresh">Actualiser</string>
     <string name="widget_background_opacity">Opacité de l’arrière-plan</string>
     <string name="widget_background_color">Couleur de l’arrière-plan</string>
     <string name="widget_text_color">Couleur du texte</string>

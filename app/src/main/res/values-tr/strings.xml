@@ -289,6 +289,12 @@
     <string name="widget_added">Eklendi: %1$s</string>
     <string name="widget_open_app">Uygulamayı aç</string>
     <string name="widget_settings_title">Widget ayarları</string>
+    <string name="notification_channel_items">Alışveriş listesi güncellemeleri</string>
+    <string name="live_widgets_title">Canlı widget’lar</string>
+    <string name="live_widgets_text">Alışveriş listeniz ana ekranda güncel kalır</string>
+    <string name="widget_live_title">Canlı güncelleme</string>
+    <string name="widget_live_hint">Telefonun kilidi açıkken değişiklikleri saniyeler içinde gösterir. Uygulama arka planda çalışmaya devam eder, daha fazla pil kullanabilir ve kalıcı bir bildirim gösterir. Bildirimi Android bildirim ayarlarından kapatabilirsiniz. Kapalıyken widget’ta bir yenileme düğmesi bulunur.</string>
+    <string name="widget_refresh">Yenile</string>
     <string name="widget_background_opacity">Arka plan opaklığı</string>
     <string name="widget_background_color">Arka plan rengi</string>
     <string name="widget_text_color">Metin rengi</string>

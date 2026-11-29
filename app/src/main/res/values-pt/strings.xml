@@ -289,6 +289,12 @@
     <string name="widget_added">Adicionado: %1$s</string>
     <string name="widget_open_app">Abrir app</string>
     <string name="widget_settings_title">Definições do widget</string>
+    <string name="notification_channel_items">Atualizações da lista de compras</string>
+    <string name="live_widgets_title">Widgets ao vivo</string>
+    <string name="live_widgets_text">Sua lista de compras fica atualizada na tela inicial</string>
+    <string name="widget_live_title">Atualização ao vivo</string>
+    <string name="widget_live_hint">Mostra as alterações em segundos enquanto o celular está desbloqueado. O app continua ativo em segundo plano, pode gastar mais bateria e mostra uma notificação permanente, que você pode desativar nas configurações de notificação do Android. Quando desativado, o widget tem um botão para atualizar.</string>
+    <string name="widget_refresh">Atualizar</string>
     <string name="widget_background_opacity">Opacidade do fundo</string>
     <string name="widget_background_color">Cor do fundo</string>
     <string name="widget_text_color">Cor do texto</string>

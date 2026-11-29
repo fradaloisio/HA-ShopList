@@ -86,7 +86,10 @@ Dört widget listeyi ana ekrana getirir: ana ekrana uzun basın → Widget'lar �
 - Alanın yanındaki simge yeni ögelerin kategorisini seçer.
 - Liste adına dokunmak listeyi değiştirir. Değişiklik uygulama ve tüm widget'lar için geçerlidir.
 - Sağ üstteki ev ve ok uygulamayı açar.
+- „Tamamlananlar“ başlığına dokunmak tamamlanan ögeleri açar ve yeniden daraltır.
+- Her widget’ın renklerini ve opaklığını eklerken ayarlayın; launcher destekliyorsa daha sonra widget menüsünden de değiştirebilirsiniz.
 - Uygulama çalışırken widget'lar hemen güncellenir. Aksi halde kullandığınızda ve yaklaşık her 30 dakikada bir.
+- Değişiklikleri daha hızlı görmek için listeyi gösteren iki widget’ın ayarlarında „Canlı güncelleme“ seçeneği vardır: telefonun kilidi açıkken değişiklikler saniyeler içinde görünür. Kapalıysa widget’ın üstündeki yenileme düğmesi listeyi yeniden yükler.
 
 ## Çevrimdışı
 
@@ -98,7 +101,7 @@ Dört widget listeyi ana ekrana getirir: ana ekrana uzun basın → Widget'lar �
 
 - Saat bağlantıyı, listeleri ve mağazaları telefondan otomatik alır.
 - Sol üstte listeyi değiştirirsiniz; telefon da birlikte değişir. Ortada açık öge sayısı görünür, „+“ bir öge ekler.
-- Bir ögeye dokunarak işaretleyin. Listenin sonundaki „Tamamlananları temizle“ işaretli ögeleri kaldırır.
+- Bir ögeye dokunarak işaretleyin. Listenin sonundaki „Tamamlananları temizle“ işaretli ögeleri kaldırır. Tamamlanan ögeler daraltılmıştır. Göstermek için „Tamamlananlar“ başlığına dokunun.
 - Bağlantı yokken saat son yüklenen listeyle çalışmaya devam eder; sayının etrafındaki daire turuncu olur. Değişiklikler bağlantı gelir gelmez gönderilir.
 - Kutucuk geçerli listenin açık öge sayısını gösterir.
 

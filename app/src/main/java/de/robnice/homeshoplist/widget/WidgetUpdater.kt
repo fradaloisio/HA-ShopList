@@ -32,7 +32,11 @@ object WidgetUpdater {
     private var started = false
 
     val widgets: List<GlanceAppWidget>
-        get() = listOf(ShoppingListInputWidget(), ShoppingListOnlyWidget(), QuickAddWidget(), ListSwitcherWidget())
+        get() = listWidgets + listOf(QuickAddWidget(), ListSwitcherWidget())
+
+    /** The widgets that show the items of the list. */
+    val listWidgets: List<GlanceAppWidget>
+        get() = listOf(ShoppingListInputWidget(), ShoppingListOnlyWidget())
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     @Synchronized

@@ -86,7 +86,10 @@ Quatro widgets levam a lista para a tela inicial: toque e segure na tela inicial
 - O símbolo ao lado do campo escolhe a categoria dos novos itens.
 - Um toque no nome da lista troca a lista. A troca vale para o app e todos os widgets.
 - A casa e a seta no canto superior direito abrem o app.
+- Toque em “Concluídos” para expandir os itens concluídos e recolhê-los de novo.
+- Ajuste as cores e a opacidade de cada widget ao adicioná-lo ou depois, no menu do widget, se o seu launcher permitir.
 - Enquanto o app está em execução, os widgets são atualizados na hora. Caso contrário, ao usá-los e a cada 30 minutos, aproximadamente.
+- Para ver as alterações mais rápido, os dois widgets com a lista têm a opção “Atualização ao vivo” nas configurações: enquanto o celular está desbloqueado, as alterações aparecem em segundos. Se estiver desativada, o botão de atualizar no topo do widget recarrega a lista.
 
 ## Offline
 
@@ -98,7 +101,7 @@ Quatro widgets levam a lista para a tela inicial: toque e segure na tela inicial
 
 - O relógio recebe a conexão, as listas e as lojas do celular automaticamente.
 - No canto superior esquerdo você muda a lista; o celular muda junto. No meio aparece o número de itens em aberto; “+” adiciona um item.
-- Toque em um item para marcá-lo. “Limpar concluídos” no fim da lista remove os itens marcados.
+- Toque em um item para marcá-lo. “Limpar concluídos” no fim da lista remove os itens marcados. Os itens concluídos ficam recolhidos. Toque em “Concluídos” para mostrá-los.
 - Sem conexão, o relógio continua com a última lista carregada; o círculo em volta do número fica laranja. As alterações são enviadas assim que a conexão volta.
 - O bloco mostra o número de itens em aberto da lista atual.
 

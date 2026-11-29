@@ -11,7 +11,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.*
@@ -37,30 +36,29 @@ class HaWebSocketClient(
     private val messageId = AtomicInteger(1)
     private val pendingRequests = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
 
-    private val _events = MutableSharedFlow<JSONObject>(
-        replay = 1
-    )
+    private val _events = socketEventFlow<JSONObject>()
 
     override val events = _events.asSharedFlow()
 
-    private val _ready = MutableSharedFlow<Unit>(replay = 1)
+    private val _ready = socketEventFlow<Unit>()
     override val ready = _ready.asSharedFlow()
 
     private var isConnected = false
     private var isAuthenticated = false
 
-    private val _authFailed = MutableSharedFlow<Unit>(replay = 1)
+    private val _authFailed = socketEventFlow<Unit>()
     override val authFailed = _authFailed.asSharedFlow()
 
-    private val _connectionErrors = MutableSharedFlow<String>(replay = 1)
+    private val _connectionErrors = socketEventFlow<String>()
     override val connectionErrors = _connectionErrors.asSharedFlow()
 
-    private val _disconnected = MutableSharedFlow<Unit>(replay = 1)
+    private val _disconnected = socketEventFlow<Unit>()
     override val disconnected = _disconnected.asSharedFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
+    @Volatile
     private var manualDisconnect = false
 
     @Volatile
@@ -71,6 +69,9 @@ class HaWebSocketClient(
     private val reconnectScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile
     private var lastServerMessageAt = 0L
+    @Volatile
+    private var backgroundMode = false
+    private val failedReconnects = AtomicInteger(0)
 
 
     override fun connect() {
@@ -220,6 +221,7 @@ class HaWebSocketClient(
                     isConnected = true
                     isConnecting = false
                     lastServerMessageAt = System.currentTimeMillis()
+                    failedReconnects.set(0)
                     startHeartbeat()
                     _ready.tryEmit(Unit)
                 }
@@ -285,7 +287,9 @@ class HaWebSocketClient(
 
     fun isConnected(): Boolean = isConnected
 
-    override fun isReady(): Boolean = isConnected && isAuthenticated && webSocket != null
+    /** False as soon as [disconnect] was called, even if the old socket is still closing. */
+    override fun isReady(): Boolean =
+        isConnected && isAuthenticated && webSocket != null && !manualDisconnect
 
     override fun send(type: String, payload: JSONObject): Boolean {
         return sendInternal(
@@ -347,8 +351,7 @@ class HaWebSocketClient(
         if (!reconnectAllowed) return
         if (isConnecting && !isConnectAttemptStalled()) return
 
-        val fullyReady = isConnected && isAuthenticated && webSocket != null
-        if (fullyReady) return
+        if (isReady()) return
 
         Debug.log("WS ensureConnected(): stale/not-ready socket -> reconnect")
 
@@ -371,9 +374,54 @@ class HaWebSocketClient(
         Debug.log("WS reconnectAllowed=$allowed")
 
         if (!allowed) {
-            reconnectJob?.cancel()
-        reconnectScheduled.set(false)
+            resetReconnect()
             stopHeartbeat()
+        } else if (isReady()) {
+            // The socket stayed open in the background: check again whether it still works
+            startHeartbeat()
+        }
+    }
+
+    private fun resetReconnect() {
+        reconnectJob?.cancel()
+        reconnectScheduled.set(false)
+        failedReconnects.set(0)
+    }
+
+    override fun setBackgroundMode(background: Boolean) {
+        if (backgroundMode == background) return
+        backgroundMode = background
+        if (!background) {
+            // Do not let the user wait for a long delay that started in the background
+            val wasWaiting = reconnectScheduled.get()
+            resetReconnect()
+            if (wasWaiting) scheduleReconnect()
+        }
+        if (isReady()) {
+            // Use the new interval right away
+            stopHeartbeat()
+            startHeartbeat()
+        }
+    }
+
+    override fun checkConnection() {
+        val socket = webSocket
+        if (!isReady() || socket == null) {
+            // Try now instead of waiting for a long delay
+            if (reconnectAllowed) {
+                resetReconnect()
+                ensureConnected()
+            }
+            return
+        }
+        scope.launch {
+            val sentAt = System.currentTimeMillis()
+            val sent = send(type = "ping", payload = JSONObject())
+            if (sent) delay(CHECK_TIMEOUT_MILLIS)
+            val answered = sent && lastServerMessageAt >= sentAt
+            if (webSocket !== socket || !reconnectAllowed || answered) return@launch
+            markConnectionLost("Connection check failed")
+            ensureConnected()
         }
     }
 
@@ -397,7 +445,7 @@ class HaWebSocketClient(
 
         heartbeatJob = scope.launch {
             while (reconnectAllowed && isReady()) {
-                delay(HEARTBEAT_INTERVAL_MILLIS)
+                delay(if (backgroundMode) BACKGROUND_HEARTBEAT_MILLIS else HEARTBEAT_INTERVAL_MILLIS)
                 if (!reconnectAllowed || !isReady()) {
                     return@launch
                 }
@@ -466,8 +514,9 @@ class HaWebSocketClient(
         // that started it is still finishing, and then no further reconnect would ever be scheduled.
         if (!reconnectScheduled.compareAndSet(false, true)) return
 
+        val delayMillis = reconnectDelayMillis(backgroundMode, failedReconnects.getAndIncrement())
         reconnectJob = scope.launch {
-            delay(2_000)
+            delay(delayMillis)
             reconnectScheduled.set(false)
             if (!manualDisconnect && reconnectAllowed) {
                 connect()
@@ -478,6 +527,8 @@ class HaWebSocketClient(
     companion object {
         private const val HEARTBEAT_INTERVAL_MILLIS = 10_000L
         private const val HEARTBEAT_TIMEOUT_MILLIS = 5_000L
+        private const val BACKGROUND_HEARTBEAT_MILLIS = 60_000L
+        private const val CHECK_TIMEOUT_MILLIS = 3_000L
         private const val CONNECT_STALL_MILLIS = 15_000L
     }
 }

@@ -37,5 +37,11 @@ interface ShoppingRepository {
     fun clearCompleted()
     fun ensureConnected()
     fun setReconnectAllowed(allowed: Boolean)
+
+    /** See [HaRealtimeClient.setBackgroundMode]. */
+    fun setBackgroundMode(background: Boolean) {}
+
+    /** See [HaRealtimeClient.checkConnection]. */
+    fun checkConnection() {}
     fun disconnect()
 }

@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Supprimer les terminés ?</string>
     <string name="cancel">Annuler</string>
     <string name="delete">Supprimer</string>
+    <string name="completed_count">Terminés (%1$d)</string>
     <string name="cd_delete_completed">Supprimer les éléments terminés</string>
     <string name="setup_hint">Ouvrez &quot;Liste de courses&quot; sur votre téléphone – les paramètres seront transférés automatiquement.</string>
     <string name="tile_setup">Ouvrir l\'app téléphone</string>

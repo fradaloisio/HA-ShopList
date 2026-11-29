@@ -1,6 +1,7 @@
 package de.robnice.homeshoplist.wear.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import de.robnice.homeshoplist.wear.WearSettingsStore
 import de.robnice.homeshoplist.wear.model.WearShoppingItem
@@ -15,9 +16,18 @@ import org.json.JSONObject
  * the last loaded list is cached on the watch, and changes made offline are queued and sent
  * to Home Assistant as soon as it is reachable again. Shared by app, tile and background worker.
  *
- * Cache and queue belong to one server + list; after switching either, both start empty.
+ * Every server + list has its own cache and queue, so switching the list never loses changes.
+ * Changes of the other lists on the same server are sent as well.
  */
-class WearListSync(context: Context, private val settings: WearSettingsStore.WearSettings) {
+class WearListSync(
+    private val prefs: SharedPreferences,
+    private val settings: WearSettingsStore.WearSettings
+) {
+
+    constructor(context: Context, settings: WearSettingsStore.WearSettings) : this(
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
+        settings
+    )
 
     data class Result(val items: List<WearShoppingItem>, val online: Boolean)
 
@@ -30,27 +40,37 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
         val areaKey: String? = null
     )
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val owner = "${settings.url}|${settings.entity}"
 
     init {
         synchronized(LOCK) {
-            if (prefs.getString(KEY_OWNER, null) != owner) {
-                prefs.edit()
-                    .putString(KEY_OWNER, owner)
-                    .remove(KEY_ITEMS)
-                    .remove(KEY_PENDING)
-                    .commit()
+            // Older versions only kept the data of one list: move it to the keys of that list
+            prefs.getString(LEGACY_KEY_OWNER, null)?.let { legacyOwner ->
+                val editor = prefs.edit()
+                prefs.getString(LEGACY_KEY_ITEMS, null)?.let { editor.putString(itemsKey(legacyOwner), it) }
+                prefs.getString(LEGACY_KEY_PENDING, null)?.let { editor.putString(pendingKey(legacyOwner), it) }
+                editor.remove(LEGACY_KEY_OWNER).remove(LEGACY_KEY_ITEMS).remove(LEGACY_KEY_PENDING).commit()
             }
         }
     }
 
     /** Last known list including the changes not yet sent; null if nothing was ever loaded. */
     fun cachedItems(): List<WearShoppingItem>? = synchronized(LOCK) {
-        prefs.getString(KEY_ITEMS, null)?.let(::decodeItems)
+        prefs.getString(itemsKey(owner), null)?.let(::decodeItems)
     }
 
-    fun hasPendingChanges(): Boolean = synchronized(LOCK) { readPending().isNotEmpty() }
+    /** Changes of this or another list on the same server that were not sent yet. */
+    fun hasPendingChanges(): Boolean = synchronized(LOCK) {
+        readPending().isNotEmpty() || otherEntitiesWithPending().isNotEmpty()
+    }
+
+    private fun otherEntitiesWithPending(): List<String> {
+        val prefix = pendingKey("${settings.url}|")
+        return prefs.all.keys
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+            .filter { it != settings.entity && readPending("${settings.url}|$it").isNotEmpty() }
+    }
 
     /** Applies a toggle locally, queues it and returns the updated list. */
     fun toggle(item: WearShoppingItem, complete: Boolean): List<WearShoppingItem> = synchronized(LOCK) {
@@ -88,7 +108,13 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
 
     /** Sends the queued changes, then loads the current list. Falls back to the cache when offline. */
     suspend fun sync(client: HaWearClient, fetch: Boolean = true): Result = SYNC_MUTEX.withLock {
-        val flushed = flushPending(client)
+        val flushed = flushPending(client, owner)
+        if (flushed) {
+            // A problem with another list does not affect this one; its changes stay queued
+            synchronized(LOCK) { otherEntitiesWithPending() }.forEach { entity ->
+                flushPending(client.forEntity(entity), "${settings.url}|$entity")
+            }
+        }
         if (!flushed || !fetch) {
             return@withLock Result(cachedItems() ?: emptyList(), online = flushed)
         }
@@ -109,8 +135,8 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
     }
 
     /** Returns false if Home Assistant was not reachable; the remaining changes stay queued. */
-    private suspend fun flushPending(client: HaWearClient): Boolean {
-        val ops = synchronized(LOCK) { readPending() }
+    private suspend fun flushPending(client: HaWearClient, owner: String): Boolean {
+        val ops = synchronized(LOCK) { readPending(owner) }
         for (op in ops) {
             val result = when {
                 op.type == TYPE_ADD -> client.addItem(op.name.orEmpty(), op.areaKey)
@@ -121,7 +147,7 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
             }
             if (result == HaWearClient.WriteResult.FAILED) return false
             // Sent, or the item no longer exists on the server: either way it is done
-            synchronized(LOCK) { writePending(readPending() - op) }
+            synchronized(LOCK) { writePending(readPending(owner) - op, owner) }
         }
         return true
     }
@@ -138,8 +164,12 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
         return result
     }
 
-    private fun readPending(): List<PendingOp> {
-        val raw = prefs.getString(KEY_PENDING, null) ?: return emptyList()
+    private fun itemsKey(owner: String) = "items|$owner"
+
+    private fun pendingKey(owner: String) = "pending|$owner"
+
+    private fun readPending(owner: String = this.owner): List<PendingOp> {
+        val raw = prefs.getString(pendingKey(owner), null) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).map { index ->
@@ -155,7 +185,11 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
         }.getOrDefault(emptyList())
     }
 
-    private fun writePending(ops: List<PendingOp>) {
+    private fun writePending(ops: List<PendingOp>, owner: String = this.owner) {
+        if (ops.isEmpty()) {
+            prefs.edit().remove(pendingKey(owner)).commit()
+            return
+        }
         val array = JSONArray()
         ops.forEach { op ->
             array.put(
@@ -167,7 +201,7 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
                     .put("area", op.areaKey ?: JSONObject.NULL)
             )
         }
-        prefs.edit().putString(KEY_PENDING, array.toString()).commit()
+        prefs.edit().putString(pendingKey(owner), array.toString()).commit()
     }
 
     private fun writeItems(items: List<WearShoppingItem>) {
@@ -181,7 +215,7 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
                     .put("area", item.areaKey ?: JSONObject.NULL)
             )
         }
-        prefs.edit().putString(KEY_ITEMS, array.toString()).commit()
+        prefs.edit().putString(itemsKey(owner), array.toString()).commit()
     }
 
     private fun decodeItems(raw: String): List<WearShoppingItem>? = runCatching {
@@ -200,9 +234,9 @@ class WearListSync(context: Context, private val settings: WearSettingsStore.Wea
     private companion object {
         private const val TAG = "WearListSync"
         private const val PREFS = "wear_list_cache"
-        private const val KEY_OWNER = "owner"
-        private const val KEY_ITEMS = "items"
-        private const val KEY_PENDING = "pending"
+        private const val LEGACY_KEY_OWNER = "owner"
+        private const val LEGACY_KEY_ITEMS = "items"
+        private const val LEGACY_KEY_PENDING = "pending"
         private const val TYPE_TOGGLE = "toggle"
         private const val TYPE_REMOVE = "remove"
         private const val TYPE_ADD = "add"

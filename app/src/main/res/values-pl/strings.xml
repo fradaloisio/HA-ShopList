@@ -289,6 +289,12 @@
     <string name="widget_added">Dodano: %1$s</string>
     <string name="widget_open_app">Otwórz aplikację</string>
     <string name="widget_settings_title">Ustawienia widżetu</string>
+    <string name="notification_channel_items">Aktualizacje listy zakupów</string>
+    <string name="live_widgets_title">Widżety na żywo</string>
+    <string name="live_widgets_text">Lista zakupów na ekranie głównym jest zawsze aktualna</string>
+    <string name="widget_live_title">Aktualizacja na żywo</string>
+    <string name="widget_live_hint">Pokazuje zmiany w ciągu kilku sekund, gdy telefon jest odblokowany. Aplikacja działa wtedy stale w tle, może zużywać więcej baterii i wyświetla stałe powiadomienie, które można wyłączyć w ustawieniach powiadomień Androida. Gdy opcja jest wyłączona, widżet ma przycisk odświeżania.</string>
+    <string name="widget_refresh">Odśwież</string>
     <string name="widget_background_opacity">Krycie tła</string>
     <string name="widget_background_color">Kolor tła</string>
     <string name="widget_text_color">Kolor tekstu</string>

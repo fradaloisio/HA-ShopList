@@ -289,6 +289,12 @@
     <string name="widget_added">Добавлено: %1$s</string>
     <string name="widget_open_app">Открыть приложение</string>
     <string name="widget_settings_title">Настройки виджета</string>
+    <string name="notification_channel_items">Обновления списка покупок</string>
+    <string name="live_widgets_title">Живые виджеты</string>
+    <string name="live_widgets_text">Список покупок на главном экране всегда актуален</string>
+    <string name="widget_live_title">Обновление в реальном времени</string>
+    <string name="widget_live_hint">Показывает изменения за несколько секунд, пока телефон разблокирован. Приложение постоянно работает в фоне, может расходовать больше заряда и показывает постоянное уведомление. Его можно отключить в настройках уведомлений Android. Если функция выключена, в виджете есть кнопка обновления.</string>
+    <string name="widget_refresh">Обновить</string>
     <string name="widget_background_opacity">Непрозрачность фона</string>
     <string name="widget_background_color">Цвет фона</string>
     <string name="widget_text_color">Цвет текста</string>

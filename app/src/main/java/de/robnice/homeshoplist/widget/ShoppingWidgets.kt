@@ -34,6 +34,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -156,6 +157,13 @@ class ExpandCompletedAction : ActionCallback {
     }
 }
 
+/** Loads the list again. */
+class RefreshAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        WidgetRefreshWorker.enqueue(context)
+    }
+}
+
 /** Ticks an item off (or back on) right in the widget. */
 class ToggleItemAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -167,6 +175,7 @@ class ToggleItemAction : ActionCallback {
         PendingSyncWorker.enqueueIfNeeded(context)
         // Connect last, it must not delay the feedback
         WidgetConnection.connect(context)
+        LiveWidgets.syncInBackground(context, "widget tap")
     }
 }
 
@@ -274,8 +283,16 @@ class ListSwitcherWidget : ShoppingWidgetBase() {
 abstract class ShoppingWidgetReceiverBase : GlanceAppWidgetReceiver() {
     /** Periodic system update or widget just placed: load the current state from Home Assistant. */
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        // First, as the app may be ended at any time while drawing
+        WidgetRedrawWorker.enqueue(context)
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         WidgetConnection.connectInBackground(context)
+        LiveWidgets.syncInBackground(context, "widget update")
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        LiveWidgets.syncInBackground(context, "widget removed")
     }
 }
 
@@ -394,6 +411,14 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
                 )
             }
         }
+        // With live updates the list is always up to date; the offline list has nothing to load
+        val live = currentState(LiveUpdatesState) ?: false
+        if (!live && !data.offlineList && data.status != WidgetData.Status.NOT_CONFIGURED) {
+            RefreshButton(
+                refreshing = currentState(RefreshingState) ?: false,
+                tint = style.provider(WidgetColor.TEXT) { it.onSurfaceVariant }
+            )
+        }
         // App logo + "open" icon, together one button that opens the app
         Row(
             modifier = GlanceModifier
@@ -408,6 +433,27 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
                 contentDescription = context.getString(R.string.widget_open_app),
                 colorFilter = ColorFilter.tint(style.provider(WidgetColor.TEXT) { it.onSurfaceVariant }),
                 modifier = GlanceModifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RefreshButton(refreshing: Boolean, tint: androidx.glance.unit.ColorProvider) {
+    if (refreshing) {
+        Box(modifier = GlanceModifier.size(40.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(modifier = GlanceModifier.size(20.dp), color = GlanceTheme.colors.primary)
+        }
+    } else {
+        Box(
+            modifier = GlanceModifier.size(40.dp).clickable(actionRunCallback<RefreshAction>()),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_refresh),
+                contentDescription = LocalContext.current.getString(R.string.widget_refresh),
+                colorFilter = ColorFilter.tint(tint),
+                modifier = GlanceModifier.size(22.dp)
             )
         }
     }

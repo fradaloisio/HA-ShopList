@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Elimina completati?</string>
     <string name="cancel">Annulla</string>
     <string name="delete">Elimina</string>
+    <string name="completed_count">Completati (%1$d)</string>
     <string name="cd_delete_completed">Elimina completati</string>
     <string name="setup_hint">Apri &quot;Lista della spesa&quot; sul telefono – le impostazioni verranno trasferite automaticamente.</string>
     <string name="tile_setup">Apri l\'app del telefono</string>

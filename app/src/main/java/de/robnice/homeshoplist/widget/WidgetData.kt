@@ -182,6 +182,7 @@ object WidgetConnection {
         val appContext = context.applicationContext
         val config = ListConfig.observe(SettingsDataStore(appContext)).first()
         val repo = obtain(appContext, config) ?: return null
+        repo.setBackgroundMode(!HaRuntime.uiVisible)
         repo.setReconnectAllowed(true)
         repo.ensureConnected()
         scheduleRelease(appContext)
@@ -224,13 +225,22 @@ object WidgetConnection {
         releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(RELEASE_AFTER_MILLIS)
-            if (HaRuntime.uiVisible) return@launch
-            val repo = HaRuntime.repository ?: return@launch
-            repo.setReconnectAllowed(false)
-            if (!SettingsDataStore(appContext).notificationsEnabled.first()) {
-                repo.disconnect()
-            }
+            release(appContext)
         }
+    }
+
+    /** Does nothing while the app screen or the live updates still need the connection. */
+    suspend fun release(appContext: Context) {
+        val notificationsEnabled = SettingsDataStore(appContext).notificationsEnabled.first()
+        // Checked last: both can change while the setting is read
+        if (HaRuntime.uiVisible || LiveWidgets.active) return
+        val repo = HaRuntime.repository ?: return
+        repo.setReconnectAllowed(false)
+        if (!notificationsEnabled) repo.disconnect()
+    }
+
+    fun releaseInBackground(appContext: Context) {
+        scope.launch { release(appContext) }
     }
 
     private const val RELEASE_AFTER_MILLIS = 60_000L

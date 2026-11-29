@@ -8,8 +8,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.util.concurrent.TimeUnit
 
 private val JSON_MEDIA_TYPE = "application/json".toMediaType()
@@ -20,9 +24,11 @@ private const val AREA_NAME_SEPARATOR = "\u0000 | "
 class HaWearClient(
     private val baseUrl: String,
     private val token: String,
-    private val entityId: String
+    private val entityId: String,
+    private val client: OkHttpClient = buildHttpClient()
 ) {
-    private val client = buildHttpClient()
+    /** Same server, other list. */
+    fun forEntity(entityId: String) = HaWearClient(baseUrl, token, entityId, client)
 
     /** Outcome of a change sent to Home Assistant. */
     enum class WriteResult {
@@ -41,20 +47,16 @@ class HaWearClient(
             .toString()
             .toRequestBody(JSON_MEDIA_TYPE)
 
-        val response = client.newCall(
-            Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/api/services/todo/get_items?return_response")
-                .addHeader("Authorization", "Bearer ${token.trim()}")
-                .post(body)
-                .build()
-        ).execute()
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/services/todo/get_items?return_response")
+            .addHeader("Authorization", "Bearer ${token.trim()}")
+            .post(body)
+            .build()
 
         // Throw instead of returning an empty list, so a failed load never replaces the cached list
-        response.use {
-            if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
-            val responseBody = it.body?.string() ?: throw IOException("Empty response")
-            parseItems(responseBody)
-        }
+        val answer = sendWithRetry(request)
+        if (!answer.isSuccessful) throw IOException("HTTP ${answer.code}")
+        parseItems(answer.body)
     }
 
     suspend fun toggleItem(id: String, complete: Boolean): WriteResult = withContext(Dispatchers.IO) {
@@ -88,7 +90,9 @@ class HaWearClient(
                 .url("${baseUrl.trimEnd('/')}/api/services/todo/add_item")
                 .addHeader("Authorization", "Bearer ${token.trim()}")
                 .post(body)
-                .build()
+                .build(),
+            // If only the answer got lost, a second request would add the item twice
+            retry = false
         )
     }
 
@@ -108,25 +112,61 @@ class HaWearClient(
         )
     }
 
-    private fun execute(request: Request): WriteResult = try {
-        client.newCall(request).execute().use { response ->
-            when {
-                response.isSuccessful -> WriteResult.OK
-                // Home Assistant answers 400 if the item no longer exists. Auth problems,
-                // timeouts and rate limits are temporary from the queue's point of view.
-                response.code in 400..499 && response.code !in RETRY_CODES -> WriteResult.GONE
-                else -> WriteResult.FAILED
-            }
+    private class Answer(val code: Int, val body: String) {
+        val isSuccessful get() = code in 200..299
+    }
+
+    private fun send(request: Request): Answer =
+        client.newCall(request).execute().use { Answer(it.code, it.body?.string().orEmpty()) }
+
+    /** Tries once more right away if the connection was dropped (e.g. an old one after waking up). */
+    private fun sendWithRetry(request: Request): Answer = try {
+        send(request)
+    } catch (e: IOException) {
+        // Without network or after a timeout a second try would only take longer
+        if (e is InterruptedIOException || e is UnknownHostException || e is ConnectException) throw e
+        send(request)
+    }
+
+    private fun execute(request: Request, retry: Boolean = true): WriteResult = try {
+        val answer = if (retry) sendWithRetry(request) else send(request)
+        when {
+            // Any other page, e.g. the login page of a public Wi-Fi, can answer with 200 as well
+            answer.isSuccessful -> if (isJson(answer.body)) WriteResult.OK else WriteResult.FAILED
+            // Home Assistant answers 400 if the item no longer exists. Auth problems,
+            // timeouts and rate limits are temporary from the queue's point of view. A login
+            // page or proxy can send the same codes, then the change must not get lost.
+            answer.code in 400..499 && answer.code !in RETRY_CODES ->
+                if (isHomeAssistant()) WriteResult.GONE else WriteResult.FAILED
+            else -> WriteResult.FAILED
         }
     } catch (e: IOException) {
         WriteResult.FAILED
     }
 
+    private fun isJson(body: String): Boolean {
+        val value = runCatching { JSONTokener(body).nextValue() }.getOrNull()
+        return value is JSONArray || value is JSONObject
+    }
+
+    /** Whether it is really Home Assistant that answers: its API root sends a message as JSON. */
+    private fun isHomeAssistant(): Boolean {
+        val answer = send(
+            Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/api/")
+                .addHeader("Authorization", "Bearer ${token.trim()}")
+                .build()
+        )
+        return answer.isSuccessful && runCatching { JSONObject(answer.body).has("message") }.getOrDefault(false)
+    }
+
     private fun parseItems(json: String): List<WearShoppingItem> {
-        val root = JSONObject(json)
-        val serviceResponse = root.optJSONObject("service_response") ?: return emptyList()
-        val entityResponse = serviceResponse.optJSONObject(entityId) ?: return emptyList()
-        val items = entityResponse.optJSONArray("items") ?: return emptyList()
+        // Anything else than a list, even an empty one, is not an answer of Home Assistant
+        val items = JSONObject(json)
+            .optJSONObject("service_response")
+            ?.optJSONObject(entityId)
+            ?.optJSONArray("items")
+            ?: throw IOException("Unexpected response")
 
         val result = mutableListOf<WearShoppingItem>()
         for (i in 0 until items.length()) {
@@ -153,15 +193,17 @@ class HaWearClient(
         if (idx <= 0) return null
         return summary.substring(idx + AREA_NAME_SEPARATOR.length).trim().takeIf { it.isNotBlank() }
     }
+}
 
-    private fun buildHttpClient(): OkHttpClient {
-        // Debug builds may accept self-signed certificates; release builds never do
-        // (see src/debug and src/release).
-        return baseHttpClientBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .build()
-    }
+private fun buildHttpClient(): OkHttpClient {
+    // Debug builds may accept self-signed certificates; release builds never do
+    // (see src/debug and src/release).
+    return baseHttpClientBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        // Limit for the whole request, also if the server has several addresses
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build()
 }
 
 private val RETRY_CODES = setOf(401, 403, 408, 429)

@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">Tamamlananları sil?</string>
     <string name="cancel">İptal</string>
     <string name="delete">Sil</string>
+    <string name="completed_count">Tamamlananlar (%1$d)</string>
     <string name="cd_delete_completed">Tamamlananları temizle</string>
     <string name="setup_hint">&quot;Alışveriş listesi&quot; uygulamasını telefonunuzda açın – ayarlar otomatik olarak aktarılacaktır.</string>
     <string name="tile_setup">Telefon uygulamasını aç</string>

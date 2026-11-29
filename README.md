@@ -164,14 +164,20 @@ The app includes a **Wear OS companion app** for quick access to your shopping l
 
 ### Features
 
-- Check and uncheck items
+- Check and uncheck items; completed items can be collapsed
+- Add items, with your most used products as suggestions
+- Switch lists – the phone switches too
+- Works offline with the last loaded list: changes are sent as soon as the connection is back
 - Categorized view with area icons (mirrors the display mode set in the phone app)
 - Delete all completed items (with confirmation dialog)
 - Settings (URL, token, list, display mode) are synced automatically from the phone app — no manual setup required on the watch
 
 ### Installation
 
-The Wear OS app is bundled in the same APK as the phone app. Once the phone app is installed, the watch app is automatically deployed to your paired Wear OS watch when both devices are connected via Bluetooth.
+The watch app is a separate app and is **not** included in the phone APK. Phone and watch app must come from the same source (both from Google Play or both from GitHub), otherwise they cannot exchange data.
+
+- **Google Play:** install HomeShopList on the watch from the Play Store on the watch.
+- **GitHub:** install `homeShopList-wear-<version>.apk` on the watch, e.g. with `adb install`. A release only includes it if the watch app has changed; otherwise use the one from the latest release that has it.
 
 > The phone app does **not** need to be open for the watch app to work. Settings are transferred to the watch in the background.
 
@@ -179,10 +185,9 @@ The Wear OS app is bundled in the same APK as the phone app. Once the phone app 
 
 In addition to the app, a **tile** is available for the watch face carousel.
 
-- Shows up to 7 items directly on the tile
-- Tap any item to check or uncheck it instantly
-- Refreshes automatically every 10 minutes
-- Reflects the same display mode (simple or categorized with area icons) as the phone app
+- Shows the list name, the number of open items and a progress ring
+- Tap it to open the list in the watch app
+- Updates when the list changes in the phone or watch app, and regularly in the background
 
 **To add the tile:**
 

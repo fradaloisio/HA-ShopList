@@ -5,6 +5,7 @@
     <string name="confirm_delete_title">¿Borrar completados?</string>
     <string name="cancel">Cancelar</string>
     <string name="delete">Eliminar</string>
+    <string name="completed_count">Completados (%1$d)</string>
     <string name="cd_delete_completed">Borrar completados</string>
     <string name="setup_hint">Abre &quot;Lista de la compra&quot; en tu teléfono – los ajustes se transferirán automáticamente.</string>
     <string name="tile_setup">Abrir app del teléfono</string>

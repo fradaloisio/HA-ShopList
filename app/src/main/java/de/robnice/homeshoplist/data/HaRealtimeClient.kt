@@ -16,5 +16,11 @@ interface HaRealtimeClient {
     suspend fun request(type: String, payload: JSONObject = JSONObject(), timeoutMillis: Long = 5_000L): JSONObject?
     fun ensureConnected()
     fun setReconnectAllowed(allowed: Boolean)
+
+    /** Saves battery while only widgets use the connection: rarer checks and growing retry delays. */
+    fun setBackgroundMode(background: Boolean) {}
+
+    /** Quickly finds out whether the connection works, and reconnects right away if not. */
+    fun checkConnection() {}
     fun disconnect()
 }
