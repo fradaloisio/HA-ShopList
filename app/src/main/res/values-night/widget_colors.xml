@@ -7,4 +7,8 @@
     <color name="widget_primary">#FF8FD2FF</color>
     <color name="widget_on_primary">#FF17131F</color>
     <color name="widget_line_track">#574EA8F6</color>
+    <color name="widget_item_completed">#FF586161</color>
+    <color name="widget_item_completed_stroke">#5C34C759</color>
+    <color name="widget_category_divider">#73FF9E1A</color>
+    <color name="widget_section_divider">#73FF9E1A</color>
 </resources>

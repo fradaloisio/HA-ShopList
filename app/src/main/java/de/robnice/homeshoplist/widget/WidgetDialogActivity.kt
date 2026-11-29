@@ -261,6 +261,7 @@ private fun AddItemDialog(onClose: () -> Unit, onOpenApp: () -> Unit) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
         target.addItem(trimmed, area)
+        PendingSyncWorker.enqueueIfNeeded(context)
         selectedArea = area
         lastAdded = trimmed
         text = ""
@@ -493,6 +494,7 @@ private fun ClearCompletedDialog(onClose: () -> Unit) {
                     scope.launch {
                         // Needs the loaded list, otherwise there is nothing to clear yet
                         WidgetConnection.connectLoaded(context)?.clearCompleted()
+                        PendingSyncWorker.enqueueIfNeeded(context)
                         // Redraw now, while the app is still in the foreground
                         WidgetUpdater.updateAll(context)
                         onClose()

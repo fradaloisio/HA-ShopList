@@ -125,6 +125,8 @@ class MainActivity : androidx.activity.ComponentActivity() {
     override fun onStop() {
         HaRuntime.uiVisible = false
         super.onStop()
+        // Changes made without network are sent in the background later
+        de.robnice.homeshoplist.widget.PendingSyncWorker.enqueueIfNeeded(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

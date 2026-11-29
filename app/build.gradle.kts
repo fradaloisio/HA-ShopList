@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
     add("ksp", libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.json)

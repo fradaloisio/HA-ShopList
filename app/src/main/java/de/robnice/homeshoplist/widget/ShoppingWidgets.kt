@@ -4,15 +4,22 @@ import android.appwidget.AppWidgetManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -20,6 +27,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalGlanceId
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -36,7 +44,10 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -58,19 +69,104 @@ import de.robnice.homeshoplist.R
 import de.robnice.homeshoplist.model.labelRes
 import de.robnice.homeshoplist.ui.theme.DarkColorScheme
 import de.robnice.homeshoplist.ui.theme.LightColorScheme
+import kotlin.math.roundToInt
 
 private val WidgetColors = ColorProviders(light = LightColorScheme, dark = DarkColorScheme)
 
+/** Same as widget_item_completed, for widgets with an own item colour in the other mode. */
+private val CompletedItemLight = Color(0xFFD3D8D9)
+private val CompletedItemDark = Color(0xFF586161)
+
 private val ItemIdKey = ActionParameters.Key<String>("widget_item_id")
+
+/** The wanted state instead of "toggle", so a quick second tap does not undo the first one. */
+private val ItemCompleteKey = ActionParameters.Key<Boolean>("widget_item_complete")
+
+/** Look of this widget, see [WidgetSettingsActivity]. */
+@Composable
+private fun widgetStyle(): WidgetStyle = WidgetStyle.from(currentState<Preferences>())
+
+/** The chosen colour of each mode; where there is none, the [default] one of the app theme. */
+private fun WidgetStyle.provider(
+    color: WidgetColor,
+    alpha: Float = 1f,
+    default: (ColorScheme) -> Color
+): androidx.glance.unit.ColorProvider = ColorProvider(
+    day = color(color, dark = false)?.let { Color(it).copy(alpha = alpha) } ?: default(LightColorScheme),
+    night = color(color, dark = true)?.let { Color(it).copy(alpha = alpha) } ?: default(DarkColorScheme)
+)
+
+/**
+ * Text, icon or background colour of a plain RemoteViews part. Since Android 12 the launcher switches
+ * between both modes itself. It also reuses its views there, so the default has to be set as
+ * well or the previous colour would stay. Before, the mode is the one of the last redraw.
+ */
+private fun RemoteViews.setModeColor(
+    context: Context,
+    viewId: Int,
+    method: String,
+    style: WidgetStyle,
+    color: WidgetColor,
+    default: (ColorScheme) -> Color
+) {
+    val light = style.color(color, dark = false)
+    val dark = style.color(color, dark = true)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setColorInt(
+            viewId,
+            method,
+            light ?: default(LightColorScheme).toArgb(),
+            dark ?: default(DarkColorScheme).toArgb()
+        )
+    } else {
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        (if (night) dark else light)?.let { setInt(viewId, method, it) }
+    }
+}
+
+private fun RemoteViews.setTextColor(context: Context, viewId: Int, style: WidgetStyle, default: (ColorScheme) -> Color) =
+    setModeColor(context, viewId, "setTextColor", style, WidgetColor.TEXT, default)
+
+private fun RemoteViews.setIconColor(context: Context, viewId: Int, style: WidgetStyle, default: (ColorScheme) -> Color) =
+    setModeColor(context, viewId, "setColorFilter", style, WidgetColor.TEXT, default)
+
+/** Colour and opacity of the background image of a pill; its text and icons stay as they are. */
+private fun RemoteViews.setBackgroundStyle(
+    context: Context,
+    viewId: Int,
+    style: WidgetStyle,
+    default: (ColorScheme) -> Color
+) {
+    setModeColor(context, viewId, "setColorFilter", style, WidgetColor.BACKGROUND, default)
+    setInt(viewId, "setImageAlpha", (style.backgroundOpacity * 255).roundToInt())
+}
+
+/** Whether a widget shows its completed items; kept for each widget, collapsed by default like in the app. */
+private val CompletedExpandedState = booleanPreferencesKey("completed_expanded")
+
+private val ExpandCompletedKey = ActionParameters.Key<Boolean>("widget_expand_completed")
+
+/** Expands or collapses the completed items of one widget. */
+class ExpandCompletedAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val expand = parameters[ExpandCompletedKey] ?: return
+        updateAppWidgetState(context, glanceId) { it[CompletedExpandedState] = expand }
+        WidgetUpdater.updateAll(context)
+    }
+}
 
 /** Ticks an item off (or back on) right in the widget. */
 class ToggleItemAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[ItemIdKey] ?: return
-        val repo = WidgetConnection.connectLoaded(context) ?: return
-        repo.items.value.firstOrNull { it.id == id }?.let { repo.toggleItem(it) }
+        val complete = parameters[ItemCompleteKey] ?: return
+        WidgetConnection.setItemComplete(context, id, complete)
         // Redraw right away: the app process may be frozen before the debounced updater fires
         WidgetUpdater.updateAll(context)
+        PendingSyncWorker.enqueueIfNeeded(context)
+        // Connect last, it must not delay the feedback
+        WidgetConnection.connect(context)
     }
 }
 
@@ -147,7 +243,13 @@ class ListSwitcherWidget : ShoppingWidgetBase() {
                 return@WidgetSurface
             }
             // Plain RemoteViews, so the list dialog opens right at the widget (see InputBar)
+            val style = widgetStyle()
             val views = RemoteViews(context.packageName, R.layout.widget_list_switcher).apply {
+                setBackgroundStyle(context, R.id.widget_list_switcher_background, style) { it.background }
+                setTextColor(context, R.id.widget_list_title, style) { it.onSurface }
+                setTextColor(context, R.id.widget_list_subtitle, style) { it.onSurfaceVariant }
+                setIconColor(context, R.id.widget_list_icon, style) { it.primary }
+                setIconColor(context, R.id.widget_list_dropdown, style) { it.onSurfaceVariant }
                 setTextViewText(R.id.widget_list_title, data.listTitle.ifBlank { context.getString(R.string.app_name) })
                 if (data.status == WidgetData.Status.READY) {
                     setTextViewText(
@@ -211,9 +313,14 @@ private fun WidgetSurface(
     content: @Composable () -> Unit
 ) {
     val base = GlanceModifier.fillMaxSize().appWidgetBackground()
+    val opacity = widgetStyle().backgroundOpacity
+    val background = ColorProvider(
+        day = LightColorScheme.background.copy(alpha = opacity),
+        night = DarkColorScheme.background.copy(alpha = opacity)
+    )
     Column(
         verticalAlignment = if (centerVertically) Alignment.CenterVertically else Alignment.Top,
-        modifier = (if (transparent) base else base.background(GlanceTheme.colors.background).cornerRadius(20.dp))
+        modifier = (if (transparent) base else base.background(background).cornerRadius(20.dp))
             .padding(padding.dp)
     ) {
         content()
@@ -246,6 +353,7 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
     val context = LocalContext.current
     val colors = GlanceTheme.colors
     val canSwitch = switchable && data.status != WidgetData.Status.NOT_CONFIGURED
+    val style = widgetStyle()
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -254,6 +362,9 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
         if (canSwitch) {
             // Plain RemoteViews, so the list dialog opens right at the list name (see InputBar)
             val views = RemoteViews(context.packageName, R.layout.widget_list_title).apply {
+                setTextColor(context, R.id.widget_list_title, style) { it.onSurface }
+                setIconColor(context, R.id.widget_list_icon, style) { it.primary }
+                setIconColor(context, R.id.widget_list_dropdown, style) { it.onSurfaceVariant }
                 setTextViewText(R.id.widget_list_title, title)
                 setContentDescription(R.id.widget_list_title_row, context.getString(R.string.list_switch))
                 setOnClickPendingIntent(
@@ -270,12 +381,16 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
                     .clickable(openAppAction()),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(R.drawable.ic_widget_list, size = 18, tint = colors.primary)
+                Icon(R.drawable.ic_widget_list, size = 18, tint = style.provider(WidgetColor.TEXT) { it.primary })
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
                     text = title,
                     maxLines = 1,
-                    style = TextStyle(color = colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(
+                        color = style.provider(WidgetColor.TEXT) { it.onSurface },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
             }
         }
@@ -291,7 +406,7 @@ private fun ListHeader(data: WidgetData, switchable: Boolean) {
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_open),
                 contentDescription = context.getString(R.string.widget_open_app),
-                colorFilter = ColorFilter.tint(colors.onSurfaceVariant),
+                colorFilter = ColorFilter.tint(style.provider(WidgetColor.TEXT) { it.onSurfaceVariant }),
                 modifier = GlanceModifier.size(20.dp)
             )
         }
@@ -310,15 +425,21 @@ private fun InputBar(data: WidgetData, showListName: Boolean, standalone: Boolea
     val hint = context.getString(R.string.new_item).let { base ->
         if (showListName && data.listTitle.isNotBlank()) "$base · ${data.listTitle}" else base
     }
+    // Within a list the bar has its own opaque background and keeps its colours
+    val style = if (standalone) widgetStyle() else WidgetStyle()
     val views = RemoteViews(context.packageName, R.layout.widget_input_bar).apply {
         setTextViewText(R.id.widget_input_hint, hint)
         setTextViewText(R.id.widget_input_area_emoji, data.selectedArea.emoji)
         setContentDescription(R.id.widget_input_add, context.getString(R.string.add))
-        setInt(
-            R.id.widget_input_bar,
-            "setBackgroundResource",
+        setImageViewResource(
+            R.id.widget_input_bar_background,
             if (standalone) R.drawable.widget_input_bar_bg_standalone else R.drawable.widget_input_bar_bg
         )
+        setBackgroundStyle(context, R.id.widget_input_bar_background, style) {
+            if (standalone) it.background else it.surfaceVariant
+        }
+        setTextColor(context, R.id.widget_input_hint, style) { it.onSurfaceVariant }
+        setIconColor(context, R.id.widget_input_area_dropdown, style) { it.onSurfaceVariant }
         val add = dialogPendingIntent(context, WidgetDialogActivity.MODE_ADD)
         setOnClickPendingIntent(R.id.widget_input_bar, add)
         setOnClickPendingIntent(R.id.widget_input_add, add)
@@ -345,25 +466,31 @@ private fun dialogPendingIntent(context: Context, mode: String): PendingIntent {
 
 @Composable
 private fun ItemList(data: WidgetData) {
+    val completedExpanded = currentState(CompletedExpandedState) ?: false
+    val hasCompleted = data.rows.any { it is WidgetRow.CompletedHeader }
+    val appContext = LocalContext.current
+    val glanceId = LocalGlanceId.current
+    LaunchedEffect(data.status, hasCompleted, completedExpanded) {
+        // Like the app: collapsed again once nothing is completed anymore
+        if (data.status == WidgetData.Status.READY && !hasCompleted && completedExpanded) {
+            updateAppWidgetState(appContext, glanceId) { it[CompletedExpandedState] = false }
+            WidgetUpdater.updateAll(appContext)
+        }
+    }
     when {
         data.status == WidgetData.Status.NOT_CONFIGURED -> Message(R.string.widget_not_configured)
         data.status == WidgetData.Status.AUTH_FAILED -> Message(R.string.auth_failed_title)
         data.status == WidgetData.Status.LOADING -> Message(R.string.widget_loading)
         data.rows.isEmpty() -> Message(R.string.no_items)
         else -> {
-            val context = LocalContext.current
-            val colors = GlanceTheme.colors
+            val rows = if (completedExpanded) data.rows
+            else data.rows.filterNot { it is WidgetRow.Item && it.item.complete }
             LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                items(data.rows, itemId = { it.key }) { row ->
+                items(rows, itemId = { it.key }) { row ->
                     when (row) {
-                        is WidgetRow.Header -> Text(
-                            text = "${row.area.emoji}  ${context.getString(row.area.labelRes())}",
-                            maxLines = 1,
-                            style = TextStyle(color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                            modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
-                        )
+                        is WidgetRow.Header -> CategoryHeader(row)
 
-                        is WidgetRow.CompletedHeader -> CompletedHeader(row.count)
+                        is WidgetRow.CompletedHeader -> CompletedHeader(row.count, completedExpanded)
 
                         is WidgetRow.Item -> ItemRow(row)
                     }
@@ -373,19 +500,73 @@ private fun ItemList(data: WidgetData) {
     }
 }
 
+/** Category name between two lines, like in the app. */
 @Composable
-private fun CompletedHeader(count: Int) {
+private fun CategoryHeader(row: WidgetRow.Header) {
+    val context = LocalContext.current
+    val style = widgetStyle()
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Divider(R.color.widget_category_divider, GlanceModifier.defaultWeight())
+        Text(
+            text = "${row.area.emoji}  ${context.getString(row.area.labelRes())}",
+            maxLines = 1,
+            style = TextStyle(
+                color = style.provider(WidgetColor.CATEGORY) { it.tertiary },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            modifier = GlanceModifier.padding(horizontal = 8.dp)
+        )
+        Divider(R.color.widget_category_divider, GlanceModifier.defaultWeight())
+    }
+}
+
+@Composable
+private fun Divider(default: Int, modifier: GlanceModifier) {
+    val line = modifier.height(1.dp)
+    val category = widgetStyle().color(WidgetColor.CATEGORY, dark = false)
+    Spacer(
+        if (category != null) line.background(Color(category).copy(alpha = 0.45f))
+        else line.background(default)
+    )
+}
+
+/** Like in the app: a line above, the name expands or collapses the completed items. */
+@Composable
+private fun CompletedHeader(count: Int, expanded: Boolean) {
+    Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 10.dp)) {
+        Divider(R.color.widget_section_divider, GlanceModifier.fillMaxWidth())
+        CompletedHeaderRow(count, expanded)
+    }
+}
+
+@Composable
+private fun CompletedHeaderRow(count: Int, expanded: Boolean) {
     val context = LocalContext.current
     val colors = GlanceTheme.colors
+    val style = widgetStyle()
+    val clearColor = style.provider(WidgetColor.TEXT) { it.primary }
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+        modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "${context.getString(R.string.completed)} ($count)",
+            text = "${context.getString(R.string.completed)} ($count) ${if (expanded) "▲" else "▼"}",
             maxLines = 1,
-            style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-            modifier = GlanceModifier.defaultWeight()
+            style = TextStyle(
+                color = style.provider(WidgetColor.CATEGORY) { it.tertiary },
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            modifier = GlanceModifier
+                .defaultWeight()
+                .padding(vertical = 8.dp)
+                .clickable(
+                    actionRunCallback<ExpandCompletedAction>(actionParametersOf(ExpandCompletedKey to !expanded))
+                )
         )
         // Asks for confirmation in the dialog, like the app does
         Row(
@@ -394,12 +575,12 @@ private fun CompletedHeader(count: Int) {
                 .clickable(dialogAction(WidgetDialogActivity.MODE_CLEAR_COMPLETED)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(R.drawable.ic_widget_delete, size = 16, tint = colors.primary)
+            Icon(R.drawable.ic_widget_delete, size = 16, tint = clearColor)
             Spacer(GlanceModifier.width(4.dp))
             Text(
                 text = context.getString(R.string.clear_completed),
                 maxLines = 1,
-                style = TextStyle(color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                style = TextStyle(color = clearColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             )
         }
     }
@@ -409,28 +590,67 @@ private fun CompletedHeader(count: Int) {
 private fun ItemRow(row: WidgetRow.Item) {
     val colors = GlanceTheme.colors
     val item = row.item
-    Row(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 5.dp)
-            .clickable(actionRunCallback<ToggleItemAction>(actionParametersOf(ItemIdKey to item.id))),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            if (item.complete) R.drawable.ic_widget_checkbox_checked else R.drawable.ic_widget_checkbox_blank,
-            size = 20,
-            tint = if (item.complete) colors.onSurfaceVariant else colors.primary
+    val style = widgetStyle()
+    // Own colours also apply to completed items, these are only paler (and struck through)
+    val hasBackground = listOf(false, true).any { style.color(WidgetColor.ITEM_BACKGROUND, dark = it) != null }
+    val opacity = style.itemBackgroundOpacity
+    val background = style.provider(WidgetColor.ITEM_BACKGROUND, alpha = opacity) { scheme ->
+        when {
+            !item.complete -> scheme.surfaceVariant
+            scheme === DarkColorScheme -> CompletedItemDark
+            else -> CompletedItemLight
+        }.copy(alpha = opacity)
+    }
+    val card = if (opacity < 1f) {
+        // A tint cannot make a drawable translucent, so this is a plain colour. It has no border,
+        // and before Android 12 no rounded corners either
+        GlanceModifier.background(background)
+    } else {
+        // A drawable, as rounded corners of plain colours need Android 12
+        GlanceModifier.background(
+            ImageProvider(
+                if (item.complete && !hasBackground) R.drawable.widget_item_completed_bg
+                else R.drawable.widget_item_bg
+            ),
+            colorFilter = if (hasBackground) ColorFilter.tint(background) else null
         )
-        Spacer(GlanceModifier.width(10.dp))
-        Text(
-            text = item.name,
-            maxLines = 2,
-            style = TextStyle(
-                color = if (item.complete) colors.onSurfaceVariant else colors.onSurface,
-                fontSize = 14.sp,
-                textDecoration = if (item.complete) TextDecoration.LineThrough else TextDecoration.None
+    }
+    val textAlpha = if (item.complete) 0.65f else 1f
+    val checkboxColor = style.provider(WidgetColor.ITEM_TEXT, textAlpha) {
+        if (item.complete) it.onSurfaceVariant else it.primary
+    }
+    val textColor = style.provider(WidgetColor.ITEM_TEXT, textAlpha) {
+        if (item.complete) it.onSurfaceVariant else it.onSurface
+    }
+    // The outer box is the gap between the cards
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            modifier = card
+                .fillMaxWidth()
+                // Also clips the ripple
+                .cornerRadius(12.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .clickable(actionRunCallback<ToggleItemAction>(
+                        actionParametersOf(ItemIdKey to item.id, ItemCompleteKey to !item.complete)
+                    )),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                if (item.complete) R.drawable.ic_widget_checkbox_checked else R.drawable.ic_widget_checkbox_blank,
+                size = 20,
+                tint = checkboxColor
             )
-        )
+            Spacer(GlanceModifier.width(10.dp))
+            Text(
+                text = item.name,
+                maxLines = 2,
+                style = TextStyle(
+                    color = textColor,
+                    fontSize = 14.sp,
+                    textDecoration = if (item.complete) TextDecoration.LineThrough else TextDecoration.None
+                )
+            )
+        }
     }
 }
 
@@ -443,7 +663,10 @@ private fun Message(textRes: Int) {
     ) {
         Text(
             text = context.getString(textRes),
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp)
+            style = TextStyle(
+                color = widgetStyle().provider(WidgetColor.TEXT) { it.onSurfaceVariant },
+                fontSize = 13.sp
+            )
         )
     }
 }

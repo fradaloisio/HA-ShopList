@@ -83,6 +83,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_list_switcher_info" />
         </receiver>
+        <!-- Exported because some launchers start the settings of a widget themselves -->
+        <activity
+            android:name=".widget.WidgetSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widget_settings_title"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HomeAsssistantShoppingList.WidgetDialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".widget.WidgetDialogActivity"
             android:exported="false"

@@ -87,7 +87,9 @@ class HaWebSocketRepository(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
     /** Called with (todoEntity, open items, all items) whenever the counts change after loading. */
-    private val onOpenCountChanged: ((String, Int, Int) -> Unit)? = null
+    private val onOpenCountChanged: ((String, Int, Int) -> Unit)? = null,
+    /** Called with the items (without adds that were not sent yet) whenever they change after syncing. */
+    private val onSyncedItemsChanged: ((List<ShoppingItem>) -> Unit)? = null
 ) : ShoppingRepository {
 
     constructor(
@@ -107,7 +109,8 @@ class HaWebSocketRepository(
         initialSnapshotBaseUrl = baseUrl,
         initialSnapshotToken = token,
         scope = scope,
-        onOpenCountChanged = WearListStatePublisher(appContext)::publish
+        onOpenCountChanged = WearListStatePublisher(appContext)::publish,
+        onSyncedItemsChanged = { items -> WidgetListCache.save(appContext, baseUrl, todoEntity, items) }
     )
 
     /**
@@ -125,6 +128,27 @@ class HaWebSocketRepository(
                 .distinctUntilChanged()
                 .collect { (open, total) -> publish(todoEntity, open, total) }
         }
+    }
+
+    private fun startPublishingSyncedItems(publish: (List<ShoppingItem>) -> Unit) {
+        scope.launch {
+            combine(_synced, _items) { synced, items ->
+                // Adds that were not sent yet are kept (and restored) by the pending changes
+                if (synced) items.filterNot { it.id.startsWith(LOCAL_ID_PREFIX) } else null
+            }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { publish(it) }
+        }
+    }
+
+    /** Own changes that Home Assistant has not confirmed yet. */
+    enum class PendingState {
+        NONE,
+
+        /** All of them were sent at least once. */
+        SENT,
+        UNSENT
     }
 
     private sealed interface PendingAction {
@@ -168,9 +192,11 @@ class HaWebSocketRepository(
     private val _newItems = MutableSharedFlow<ShoppingItem>(replay = 1)
     private val _remoteActivity = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     private val _loaded = MutableStateFlow(false)
+    private val _synced = MutableStateFlow(false)
     private val _reconnected = MutableStateFlow(0L)
 
     override val loaded = _loaded.asStateFlow()
+    override val synced = _synced.asStateFlow()
     override val authFailed = _authFailed.asStateFlow()
     override val connectionErrors = _connectionErrors.asStateFlow()
     override val isOffline = _isOffline.asStateFlow()
@@ -188,6 +214,15 @@ class HaWebSocketRepository(
     private val pendingActions = mutableListOf<PendingAction>()
     private val pendingLocalAdds = linkedMapOf<String, PendingLocalAdd>()
     private var pendingMove: PendingMove? = null
+
+    /**
+     * Wanted complete state of items that were ticked before the list was synced (item id to state).
+     * Becomes a [PendingAction.Update] with the current name and area once the list is loaded, so
+     * an outdated name is never sent.
+     */
+    private val pendingCompletions = linkedMapOf<String, Boolean>()
+    private val _pendingState = MutableStateFlow(PendingState.NONE)
+    val pendingState = _pendingState.asStateFlow()
     private var hasLoadedRemoteItems = false
     private var lastRemoteItems: List<ShoppingItem> = emptyList()
     private var hadReadyOnce = false
@@ -198,6 +233,7 @@ class HaWebSocketRepository(
 
     init {
         onOpenCountChanged?.let { startPublishingCounts(it) }
+        onSyncedItemsChanged?.let { startPublishingSyncedItems(it) }
         restorePendingChanges()
         _isConnecting.value = true
         _isOffline.value = false
@@ -234,8 +270,10 @@ class HaWebSocketRepository(
                 Debug.log(
                     "REPOSITORY: initial snapshot success items=${snapshot.size} took=${currentTimeMillis() - startedAt}ms"
                 )
-                _items.value = snapshot
+                // Keep changes that were not sent yet, otherwise they would flip back for a moment
+                _items.value = synchronized(lock) { applyPendingMove(applyPendingActions(applyPendingCompletions(snapshot))) }
                 _loaded.value = true
+                _synced.value = true
             }
         }
 
@@ -414,6 +452,7 @@ class HaWebSocketRepository(
             hasLoadedRemoteItems = true
             reconcileLegacyMetaItems(parsedMetaIds)
             reconcileLocalAdds(parsedRemote, previousRemoteIds)
+            resolvePendingCompletions(parsedRemote)
             pruneSatisfiedPendingActions(parsedRemote)
             pruneSatisfiedPendingMove(parsedRemote)
             val withPendingApplied = applyPendingMove(applyPendingActions(parsedRemote))
@@ -429,6 +468,7 @@ class HaWebSocketRepository(
             _remoteActivity.tryEmit(Unit)
         }
         _loaded.value = true
+        _synced.value = true
 
         scope.launch {
             finalItems.forEach { item ->
@@ -694,6 +734,35 @@ class HaWebSocketRepository(
         )
     }
 
+    override fun setItemComplete(itemId: String, complete: Boolean) {
+        val current = _items.value.firstOrNull { it.id == itemId }
+        if (current != null) {
+            if (current.complete != complete) toggleItem(current)
+            return
+        }
+
+        synchronized(lock) {
+            // Synced but unknown: the item was deleted in the meantime
+            if (_synced.value || hasLoadedRemoteItems) return
+            if (pendingActions.any { it is PendingAction.Remove && it.itemId == itemId }) return
+
+            val hasUpdate = pendingActions.any { it is PendingAction.Update && it.itemId == itemId }
+            if (hasUpdate) {
+                pendingActions.replaceAll { action ->
+                    if (action is PendingAction.Update && action.itemId == itemId) {
+                        action.copy(complete = complete, lastSentAtMillis = null)
+                    } else {
+                        action
+                    }
+                }
+            } else {
+                pendingCompletions[itemId] = complete
+            }
+            persistPendingChangesLocked()
+        }
+        client.ensureConnected()
+    }
+
     override fun updateItem(item: ShoppingItem, newName: String, area: ShoppingArea?) {
         val trimmed = newName.trim()
         if (trimmed.isBlank()) {
@@ -886,6 +955,7 @@ class HaWebSocketRepository(
         }
 
         synchronized(lock) {
+            pendingCompletions.remove(itemId)
             pendingActions.removeAll { action ->
                 action is PendingAction.Update && action.itemId == itemId
             }
@@ -933,6 +1003,7 @@ class HaWebSocketRepository(
                     is PendingAction.Update -> action.itemId == itemId
                 }
             }
+            pendingCompletions.remove(itemId)
             pendingActions += PendingAction.Remove(
                 itemId = itemId,
                 lastSentAtMillis = sentAtMillis
@@ -1071,6 +1142,27 @@ class HaWebSocketRepository(
         } finally {
             syncInProgress = false
         }
+    }
+
+    private fun applyPendingCompletions(remoteItems: List<ShoppingItem>): List<ShoppingItem> =
+        remoteItems.map { item ->
+            pendingCompletions[item.id]?.let { item.copy(complete = it) } ?: item
+        }
+
+    private fun resolvePendingCompletions(remoteItems: List<ShoppingItem>) {
+        pendingCompletions.forEach { (itemId, complete) ->
+            val remote = remoteItems.firstOrNull { it.id == itemId } ?: return@forEach
+            if (remote.complete == complete) return@forEach
+            pendingActions.removeAll { it is PendingAction.Update && it.itemId == itemId }
+            pendingActions += PendingAction.Update(
+                itemId = itemId,
+                name = remote.name,
+                complete = complete,
+                area = remote.area,
+                lastSentAtMillis = null
+            )
+        }
+        pendingCompletions.clear()
     }
 
     private fun applyPendingActions(remoteItems: List<ShoppingItem>): List<ShoppingItem> {
@@ -1406,6 +1498,13 @@ class HaWebSocketRepository(
                     }
                 }
 
+                pendingCompletions.clear()
+                root.optJSONObject("completions")?.let { completions ->
+                    completions.keys().forEach { itemId ->
+                        pendingCompletions[itemId] = completions.optBoolean(itemId)
+                    }
+                }
+
                 root.optJSONObject("move")?.let { move ->
                     val itemId = move.optString("itemId").takeIf { it.isNotBlank() }
                     if (itemId != null) {
@@ -1419,6 +1518,7 @@ class HaWebSocketRepository(
 
             }
 
+            synchronized(lock) { updatePendingStateLocked() }
             tempIdCounter.set(maxRestoredTempId + 1)
             if (pendingLocalAdds.isNotEmpty()) {
                 _items.value = visiblePendingLocalAddsLocked()
@@ -1431,8 +1531,28 @@ class HaWebSocketRepository(
         }
     }
 
+    private fun updatePendingStateLocked() {
+        val sentAt = pendingLocalAdds.values.map { it.lastSentAtMillis } +
+            pendingActions.map { action ->
+                when (action) {
+                    is PendingAction.Remove -> action.lastSentAtMillis
+                    is PendingAction.Update -> action.lastSentAtMillis
+                }
+            } +
+            listOfNotNull(pendingMove).map { it.lastSentAtMillis }
+        _pendingState.value = when {
+            pendingCompletions.isNotEmpty() || sentAt.any { it == null } -> PendingState.UNSENT
+            sentAt.isNotEmpty() -> PendingState.SENT
+            else -> PendingState.NONE
+        }
+    }
+
     private fun persistPendingChangesLocked() {
-        if (pendingLocalAdds.isEmpty() && pendingActions.isEmpty() && pendingMove == null) {
+        updatePendingStateLocked()
+        if (
+            pendingLocalAdds.isEmpty() && pendingActions.isEmpty() &&
+            pendingMove == null && pendingCompletions.isEmpty()
+        ) {
             pendingSyncStore.clearPendingChanges()
             return
         }
@@ -1476,6 +1596,10 @@ class HaWebSocketRepository(
         root
             .put("localAdds", adds)
             .put("actions", actions)
+            .put(
+                "completions",
+                JSONObject().also { json -> pendingCompletions.forEach { (id, complete) -> json.put(id, complete) } }
+            )
             .put(
                 "move",
                 pendingMove?.let { move ->

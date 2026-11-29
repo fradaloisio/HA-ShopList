@@ -58,6 +58,7 @@ class LocalShoppingRepository(
 
     override val items = _items.asStateFlow()
     override val loaded = MutableStateFlow(true).asStateFlow()
+    override val synced = MutableStateFlow(true).asStateFlow()
     override val authFailed = MutableStateFlow(false).asStateFlow()
     override val connectionErrors = MutableStateFlow(false).asStateFlow()
     override val isOffline = MutableStateFlow(false).asStateFlow()
@@ -72,6 +73,12 @@ class LocalShoppingRepository(
 
         change { it + ShoppingItem(id = newId(), name = trimmed, complete = false, area = area) }
         scope.launch { productHistoryRecorder.recordProductUse(trimmed, area) }
+    }
+
+    override fun setItemComplete(itemId: String, complete: Boolean) {
+        change { items ->
+            items.map { if (it.id == itemId) it.copy(complete = complete) else it }
+        }
     }
 
     override fun toggleItem(item: ShoppingItem) {

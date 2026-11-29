@@ -11,4 +11,9 @@
     <color name="widget_line_track">#384EA8F6</color>
     <color name="widget_line_orange">#FFFF9E1A</color>
     <color name="widget_line_green">#FF34C759</color>
+    <!-- Items, categories and completed section, like the lists in the app -->
+    <color name="widget_item_completed">#FFD3D8D9</color>
+    <color name="widget_item_completed_stroke">#3D34C759</color>
+    <color name="widget_category_divider">#73FF9E1A</color>
+    <color name="widget_section_divider">#59FF9E1A</color>
 </resources>
