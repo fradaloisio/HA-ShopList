@@ -143,6 +143,8 @@ class SettingsDataStore(private val context: Context) {
         private val KNOWN_LISTS = stringPreferencesKey("known_lists")
         private val LAST_USED_AREA = stringPreferencesKey("last_used_area")
         private val LIST_DISPLAY_MODE = stringPreferencesKey("list_display_mode")
+        private val SHOW_CLEAR_COMPLETED = booleanPreferencesKey("show_clear_completed")
+        private val ADD_ITEMS_AT_TOP = booleanPreferencesKey("add_items_at_top")
         private val UPDATE_LAST_CHECK_MILLIS = longPreferencesKey("update_last_check_millis")
         private val UPDATE_VERSION_NAME = stringPreferencesKey("update_version_name")
         private val UPDATE_TAG_NAME = stringPreferencesKey("update_tag_name")
@@ -180,6 +182,12 @@ class SettingsDataStore(private val context: Context) {
 
     val lastUsedArea: Flow<String> = context.dataStore.data
         .map { it[LAST_USED_AREA] ?: "" }
+
+    val showClearCompleted: Flow<Boolean> = context.dataStore.data
+        .map { it[SHOW_CLEAR_COMPLETED] ?: true }
+
+    val addItemsAtTop: Flow<Boolean> = context.dataStore.data
+        .map { it[ADD_ITEMS_AT_TOP] ?: false }
 
     private val marketState: Flow<ShoppingMarkets.State> = context.dataStore.data
         .map { it.readMarketState() }
@@ -358,9 +366,11 @@ class SettingsDataStore(private val context: Context) {
         context.dataStore.edit { it.writeMarketState(markets) }
     }
 
-    suspend fun saveListDisplayMode(mode: String) {
+    suspend fun saveListPreferences(mode: String, showClearCompleted: Boolean, addItemsAtTop: Boolean) {
         context.dataStore.edit {
             it[LIST_DISPLAY_MODE] = mode
+            it[SHOW_CLEAR_COMPLETED] = showClearCompleted
+            it[ADD_ITEMS_AT_TOP] = addItemsAtTop
         }
     }
 

@@ -48,7 +48,8 @@ data class WidgetData(
     val offlineList: Boolean = false,
     val openCount: Int = 0,
     val rows: List<WidgetRow> = emptyList(),
-    val selectedArea: ShoppingArea = ShoppingArea.OTHER
+    val selectedArea: ShoppingArea = ShoppingArea.OTHER,
+    val showClearCompleted: Boolean = true
 ) {
     enum class Status { NOT_CONFIGURED, LOADING, AUTH_FAILED, READY }
 
@@ -63,7 +64,8 @@ object WidgetDataSource {
         val enabledAreas: List<ShoppingArea>,
         val orderedAreas: List<ShoppingArea>,
         val categorized: Boolean,
-        val lastUsedArea: String
+        val lastUsedArea: String,
+        val showClearCompleted: Boolean
     )
 
     private data class RepoState(
@@ -83,13 +85,15 @@ object WidgetDataSource {
         val settings = combine(
             dataStore.activeMarket,
             dataStore.listDisplayMode,
-            dataStore.lastUsedArea
-        ) { market, mode, lastArea ->
+            dataStore.lastUsedArea,
+            dataStore.showClearCompleted
+        ) { market, mode, lastArea, showClearCompleted ->
             Settings(
                 enabledAreas = market.enabledAreas,
                 orderedAreas = market.areaOrder,
                 categorized = ShoppingListDisplayMode.fromStorage(mode) == ShoppingListDisplayMode.CATEGORIZED,
-                lastUsedArea = lastArea
+                lastUsedArea = lastArea,
+                showClearCompleted = showClearCompleted
             )
         }
 
@@ -153,7 +157,8 @@ object WidgetDataSource {
             offlineList = offlineList,
             openCount = open.size,
             rows = rows,
-            selectedArea = selectedArea
+            selectedArea = selectedArea,
+            showClearCompleted = settings.showClearCompleted
         )
     }
 

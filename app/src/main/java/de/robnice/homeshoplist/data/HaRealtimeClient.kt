@@ -12,7 +12,8 @@ interface HaRealtimeClient {
 
     fun connect()
     fun isReady(): Boolean
-    fun send(type: String, payload: JSONObject = JSONObject()): Boolean
+    fun send(type: String, payload: JSONObject = JSONObject()): Boolean = sendWithId(type, payload) != null
+    fun sendWithId(type: String, payload: JSONObject): Int?
     suspend fun request(type: String, payload: JSONObject = JSONObject(), timeoutMillis: Long = 5_000L): JSONObject?
     fun ensureConnected()
     fun setReconnectAllowed(allowed: Boolean)

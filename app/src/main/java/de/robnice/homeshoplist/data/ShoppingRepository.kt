@@ -25,7 +25,7 @@ interface ShoppingRepository {
     val remoteActivity: SharedFlow<Unit>
     val reconnected: StateFlow<Long>
 
-    fun addItem(name: String, area: ShoppingArea?)
+    fun addItem(name: String, area: ShoppingArea?, atTop: Boolean = false)
     fun toggleItem(item: ShoppingItem)
     /**
      * Ticks an item off (or back on) by its id. Also works before the list is synced, when the

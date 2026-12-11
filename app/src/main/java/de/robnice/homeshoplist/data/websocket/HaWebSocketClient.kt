@@ -3,6 +3,7 @@ package de.robnice.homeshoplist.data.websocket
 import de.robnice.homeshoplist.data.HaRealtimeClient
 import de.robnice.homeshoplist.data.HaOkHttpFactory
 import de.robnice.homeshoplist.util.Debug
+import de.robnice.homeshoplist.util.normalizeHaUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -102,11 +103,9 @@ class HaWebSocketClient(
         isConnecting = true
         connectStartedAt = System.currentTimeMillis()
 
-        val cleanedBase = baseUrl.trimEnd('/')
-
-        val wsUrl = cleanedBase
-            .replace("https://", "wss://")
-            .replace("http://", "ws://") + "/api/websocket"
+        val cleanedBase = normalizeHaUrl(baseUrl)
+        val wsScheme = if (cleanedBase.startsWith("http://")) "ws://" else "wss://"
+        val wsUrl = wsScheme + cleanedBase.substringAfter("://") + "api/websocket"
 
         Debug.log("WS URL: $wsUrl")
 
@@ -291,12 +290,9 @@ class HaWebSocketClient(
     override fun isReady(): Boolean =
         isConnected && isAuthenticated && webSocket != null && !manualDisconnect
 
-    override fun send(type: String, payload: JSONObject): Boolean {
-        return sendInternal(
-            id = messageId.getAndIncrement(),
-            type = type,
-            payload = payload
-        )
+    override fun sendWithId(type: String, payload: JSONObject): Int? {
+        val id = messageId.getAndIncrement()
+        return id.takeIf { sendInternal(id, type, payload) }
     }
 
     override suspend fun request(type: String, payload: JSONObject, timeoutMillis: Long): JSONObject? {

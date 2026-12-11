@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -214,6 +216,8 @@ fun SettingsScreen(
     val storedMarkets by dataStore.markets.collectAsState(initial = null)
     val storedActiveMarket by dataStore.activeMarket.collectAsState(initial = null)
     val storedListDisplayMode by dataStore.listDisplayMode.collectAsState(initial = "categorized")
+    val storedShowClearCompleted by dataStore.showClearCompleted.collectAsState(initial = true)
+    val storedAddItemsAtTop by dataStore.addItemsAtTop.collectAsState(initial = false)
     val notificationsEnabled by dataStore.notificationsEnabled.collectAsState(initial = true)
     val storedOfflineMode by dataStore.offlineMode.collectAsState(initial = false)
     val updateLastCheckMillis by dataStore.updateLastCheckMillis.collectAsState(initial = 0L)
@@ -262,6 +266,10 @@ fun SettingsScreen(
     var token by remember { mutableStateOf("") }
     var offlineMode by remember { mutableStateOf(false) }
     var listDisplayMode by remember { mutableStateOf(ShoppingListDisplayMode.CATEGORIZED) }
+    var showClearCompleted by rememberSaveable(storedShowClearCompleted) {
+        mutableStateOf(storedShowClearCompleted)
+    }
+    var addItemsAtTop by rememberSaveable(storedAddItemsAtTop) { mutableStateOf(storedAddItemsAtTop) }
     // All markets are edited as a draft and stored together with the Save button
     var marketsDraft by remember { mutableStateOf<List<ShoppingMarket>>(emptyList()) }
     // Only selects which market is edited here; the active market is chosen on the shopping screen
@@ -401,7 +409,7 @@ fun SettingsScreen(
             if (marketsDraft.isNotEmpty()) {
                 dataStore.saveMarkets(marketsDraft)
             }
-            dataStore.saveListDisplayMode(listDisplayMode.storageValue)
+            dataStore.saveListPreferences(listDisplayMode.storageValue, showClearCompleted, addItemsAtTop)
             // The watch gets the saved values via WearSettingsPublisher.publishOnChange
             navController.navigate(Screen.Shopping.route) {
                 popUpTo(navController.graph.findStartDestination().id) {
@@ -565,6 +573,44 @@ fun SettingsScreen(
                                 onClick = { listDisplayMode = ShoppingListDisplayMode.CATEGORIZED },
                                 label = { Text(t(R.string.list_display_mode_categorized)) }
                             )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = t(R.string.new_item_position),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = addItemsAtTop,
+                                onClick = { addItemsAtTop = true },
+                                label = { Text(t(R.string.new_item_position_top)) }
+                            )
+                            FilterChip(
+                                selected = !addItemsAtTop,
+                                onClick = { addItemsAtTop = false },
+                                label = { Text(t(R.string.new_item_position_bottom)) }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = showClearCompleted,
+                                    role = Role.Switch,
+                                    onValueChange = { showClearCompleted = it }
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = t(R.string.show_clear_completed),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Switch(checked = showClearCompleted, onCheckedChange = null)
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))

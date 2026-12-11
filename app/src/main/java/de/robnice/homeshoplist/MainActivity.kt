@@ -352,6 +352,8 @@ fun ShoppingScreen(
     val areaOrderRaw by dataStore.areaOrder.collectAsState(initial = "")
     val enabledAreasRaw by dataStore.enabledAreas.collectAsState(initial = "")
     val listDisplayModeRaw by dataStore.listDisplayMode.collectAsState(initial = "categorized")
+    val showClearCompleted by dataStore.showClearCompleted.collectAsState(initial = true)
+    val addItemsAtTop by dataStore.addItemsAtTop.collectAsState(initial = false)
     val knownLists by dataStore.knownLists.collectAsState(initial = emptyList())
     val orderedAreas = remember(areaOrderRaw) {
         ShoppingArea.orderedFromStorage(areaOrderRaw)
@@ -754,7 +756,7 @@ fun ShoppingScreen(
                                         onDone = {
                                             if (newItem.isNotBlank()) {
                                                 triggerHeaderPulse()
-                                                viewModel.addItem(newItem.trim(), selectedArea)
+                                                viewModel.addItem(newItem.trim(), selectedArea, atTop = addItemsAtTop)
                                                 newItem = ""
                                             }
                                         }
@@ -775,7 +777,7 @@ fun ShoppingScreen(
                                     onClick = {
                                         if (newItem.isNotBlank()) {
                                             triggerHeaderPulse()
-                                            viewModel.addItem(newItem.trim(), selectedArea)
+                                            viewModel.addItem(newItem.trim(), selectedArea, atTop = addItemsAtTop)
                                             newItem = ""
                                         }
                                     },
@@ -816,7 +818,7 @@ fun ShoppingScreen(
                                                 triggerHeaderPulse()
                                                 val suggestionArea: ShoppingArea =
                                                     ShoppingArea.fromKey(suggestion.areaKey) ?: selectedArea
-                                                viewModel.addItem(suggestion.displayName, suggestionArea)
+                                                viewModel.addItem(suggestion.displayName, suggestionArea, atTop = addItemsAtTop)
                                                 selectedArea = suggestionArea
                                                 newItem = ""
                                             },
@@ -1344,7 +1346,7 @@ fun ShoppingScreen(
                                                         )
                                                     }
                                                 },
-                                                showAreaMenu = true
+                                                showAreaMenu = isCategorizedListMode
                                             )
                                         }
                                     }
@@ -1454,7 +1456,7 @@ fun ShoppingScreen(
 
                     val hasCompleted = items.any { it.complete }
 
-                    if (hasCompleted) {
+                    if (showClearCompleted && hasCompleted) {
                         Spacer(Modifier.height(24.dp))
                         HorizontalDivider(
                             Modifier,
@@ -1509,7 +1511,7 @@ fun ShoppingScreen(
             }
         }
     }
-    if (showConfirmDialog) {
+    if (showClearCompleted && showConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
             title = { Text(t(R.string.clear_completed_confirm_title )) },
@@ -2387,7 +2389,8 @@ fun ShoppingRow(
                     val nameChanged = editText.isNotBlank() && editText != item.name
                     if (editText.isNotBlank() && nameChanged) {
                         onServerInteraction()
-                        viewModel.updateItem(item, editText, displayedArea)
+                        val area = if (showAreaMenu) displayedArea else item.area
+                        viewModel.updateItem(item, editText, area)
                     }
                     onStopEdit()
                 }

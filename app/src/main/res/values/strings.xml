@@ -34,6 +34,10 @@
     <string name="list_display_mode_label">List display</string>
     <string name="list_display_mode_simple">Simple</string>
     <string name="list_display_mode_categorized">Categorized</string>
+    <string name="new_item_position">Position of new items</string>
+    <string name="new_item_position_top">Top</string>
+    <string name="new_item_position_bottom">Bottom</string>
+    <string name="show_clear_completed">Show “Clear completed” button</string>
     <string name="loading_failed">Loading failed</string>
     <string name="loading_lists">Loading lists</string>
     <string name="error_list_not_loaded">Lists could not be loaded</string>

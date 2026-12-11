@@ -34,6 +34,10 @@
     <string name="list_display_mode_label">Visualizzazione lista</string>
     <string name="list_display_mode_simple">Semplice</string>
     <string name="list_display_mode_categorized">Per categoria</string>
+    <string name="new_item_position">Posizione dei nuovi articoli</string>
+    <string name="new_item_position_top">In cima</string>
+    <string name="new_item_position_bottom">In fondo</string>
+    <string name="show_clear_completed">Mostra il pulsante «Elimina completati»</string>
     <string name="loading_failed">Caricamento non riuscito</string>
     <string name="loading_lists">Caricamento liste</string>
     <string name="error_list_not_loaded">Impossibile caricare le liste</string>

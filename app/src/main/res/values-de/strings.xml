@@ -34,6 +34,10 @@
     <string name="list_display_mode_label">Listenanzeige</string>
     <string name="list_display_mode_simple">Simpel</string>
     <string name="list_display_mode_categorized">Kategorisiert</string>
+    <string name="new_item_position">Position neuer Einträge</string>
+    <string name="new_item_position_top">Oben</string>
+    <string name="new_item_position_bottom">Unten</string>
+    <string name="show_clear_completed">Schaltfläche „Erledigte löschen“ anzeigen</string>
     <string name="loading_failed">Laden fehlgeschlagen</string>
     <string name="loading_lists">Listen werden geladen</string>
     <string name="error_list_not_loaded">Listen konnten nicht geladen werden</string>

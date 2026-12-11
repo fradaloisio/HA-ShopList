@@ -177,7 +177,7 @@ class HaWebSocketRepository(
         val name: String,
         val complete: Boolean,
         val area: ShoppingArea?,
-        val previousItemId: String?,
+        val atTop: Boolean,
         val lastSentAtMillis: Long?
     )
 
@@ -217,6 +217,10 @@ class HaWebSocketRepository(
     private val locallyAddedItemNames = mutableSetOf<String>()
     private val pendingActions = mutableListOf<PendingAction>()
     private val pendingLocalAdds = linkedMapOf<String, PendingLocalAdd>()
+    /** Confirm each move before sending the next so the newest add ends up first. */
+    private val pendingTopMoves = linkedMapOf<String, Long?>()
+    private var topMoveRequestId: Int? = null
+    private var supportsTopMoves = true
     private var pendingMove: PendingMove? = null
 
     /**
@@ -232,8 +236,6 @@ class HaWebSocketRepository(
     private var hadReadyOnce = false
     private var pendingRetryJob: Job? = null
     private var pendingMoveDispatchJob: Job? = null
-    @Volatile
-    private var syncInProgress = false
 
     init {
         onOpenCountChanged?.let { startPublishingCounts(it) }
@@ -275,7 +277,10 @@ class HaWebSocketRepository(
                     "REPOSITORY: initial snapshot success items=${snapshot.size} took=${currentTimeMillis() - startedAt}ms"
                 )
                 // Keep changes that were not sent yet, otherwise they would flip back for a moment
-                _items.value = synchronized(lock) { applyPendingMove(applyPendingActions(applyPendingCompletions(snapshot))) }
+                synchronized(lock) {
+                    if (hasLoadedRemoteItems || _items.value.isNotEmpty()) return@launch
+                    _items.value = applyPendingItemOrder(applyPendingActions(applyPendingCompletions(snapshot)))
+                }
                 _loaded.value = true
                 _synced.value = true
             }
@@ -331,6 +336,7 @@ class HaWebSocketRepository(
                 if (wasReconnect) {
                     _reconnected.value = currentTimeMillis()
                 }
+                synchronized(lock) { pendingTopMoves.replaceAll { _, _ -> null } }
 
                 val subscribeSent = client.send(
                     type = "todo/item/subscribe",
@@ -364,6 +370,10 @@ class HaWebSocketRepository(
                     when (json.optString("type")) {
                         "result" -> {
                             if (!json.optBoolean("success")) {
+                                if (handleUnsupportedTopMove(json)) {
+                                    flushPendingChanges()
+                                    return@collect
+                                }
                                 if (!handleFailedCommandResult(json)) {
                                     Debug.log("REPOSITORY: websocket command result failed -> retry pending changes")
                                     markPendingChangesForRetry()
@@ -449,25 +459,25 @@ class HaWebSocketRepository(
             )
         }
 
-        val previousRemoteIds = lastRemoteItems.map { it.id }.toSet()
-        lastRemoteItems = parsedRemote
-
-        val finalItems = synchronized(lock) {
+        val (previousItems, finalItems) = synchronized(lock) {
+            val previousItems = _items.value
+            val previousRemoteIds = lastRemoteItems.map { it.id }.toSet()
+            lastRemoteItems = parsedRemote
             hasLoadedRemoteItems = true
             reconcileLegacyMetaItems(parsedMetaIds)
             reconcileLocalAdds(parsedRemote, previousRemoteIds)
             resolvePendingCompletions(parsedRemote)
             pruneSatisfiedPendingActions(parsedRemote)
             pruneSatisfiedPendingMove(parsedRemote)
-            val withPendingApplied = applyPendingMove(applyPendingActions(parsedRemote))
-            syncPendingMetaLocked(withPendingApplied)
+            prunePendingTopMoves(parsedRemote)
+            val finalItems = applyPendingItemOrder(applyPendingActions(parsedRemote))
+            syncPendingMetaLocked(finalItems)
             persistPendingChangesLocked()
-            withPendingApplied + visiblePendingLocalAddsLocked()
+            _items.value = finalItems
+            previousItems to finalItems
         }
 
-        val previousItems = _items.value
         emitNotifications(previousItems = previousItems, newItems = finalItems)
-        _items.value = finalItems
         if (isRealtimeEvent && previousItems != finalItems && _loaded.value) {
             _remoteActivity.tryEmit(Unit)
         }
@@ -497,12 +507,17 @@ class HaWebSocketRepository(
         val resolvedActions = mutableListOf<PendingAction>()
 
         pendingLocalAdds.values.toList().forEach { pendingAdd ->
+            // An unsent add can share a name with an existing item.
+            if (pendingAdd.atTop && pendingAdd.lastSentAtMillis == null) return@forEach
+
             val matched = parsedRemote.firstOrNull { remote ->
                 remote.id !in usedRemoteIds &&
                     remote.name == pendingAdd.name &&
+                    (!pendingAdd.atTop || !remote.complete) &&
                     remote.id !in previousRemoteIds
             } ?: parsedRemote.firstOrNull { remote ->
-                remote.id !in usedRemoteIds &&
+                !pendingAdd.atTop &&
+                    remote.id !in usedRemoteIds &&
                     remote.name == pendingAdd.name
             } ?: parsedRemote.firstOrNull { remote ->
                 // Fallback: the server echoed a name whose area suffix we could not decode
@@ -510,6 +525,7 @@ class HaWebSocketRepository(
                 // would stay forever and be re-sent, so the item keeps coming back after removal.
                 remote.id !in usedRemoteIds &&
                     remote.id !in previousRemoteIds &&
+                    (!pendingAdd.atTop || !remote.complete) &&
                     looseItemName(remote.name) == looseItemName(pendingAdd.name)
             }
 
@@ -519,6 +535,9 @@ class HaWebSocketRepository(
 
             usedRemoteIds += matched.id
             pendingLocalAdds.remove(pendingAdd.tempId)
+            if (pendingAdd.atTop) {
+                pendingTopMoves[matched.id] = null
+            }
 
             if (pendingAdd.complete) {
                 resolvedActions += PendingAction.Update(
@@ -674,7 +693,7 @@ class HaWebSocketRepository(
         return HaListAdminQueries.registryInfo(client, entityIds, timeoutMillis)
     }
 
-    override fun addItem(name: String, area: ShoppingArea?) {
+    override fun addItem(name: String, area: ShoppingArea?, atTop: Boolean) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
             return
@@ -682,20 +701,17 @@ class HaWebSocketRepository(
 
         val tempId = nextTempId()
         synchronized(lock) {
-            pendingLocalAdds[tempId] = PendingLocalAdd(
+            val add = PendingLocalAdd(
                 tempId = tempId,
                 name = trimmed,
                 complete = false,
                 area = area,
-                previousItemId = _items.value.lastOrNull { !it.complete }?.id,
+                atTop = atTop && supportsTopMoves,
                 lastSentAtMillis = null
             )
-            _items.value = _items.value + ShoppingItem(
-                id = tempId,
-                name = trimmed,
-                complete = false,
-                area = area
-            )
+            pendingLocalAdds[tempId] = add
+            val item = add.toShoppingItem()
+            _items.value = if (add.atTop) listOf(item) + _items.value else _items.value + item
             syncPendingMetaLocked(_items.value)
             persistPendingChangesLocked()
         }
@@ -829,11 +845,12 @@ class HaWebSocketRepository(
         }
 
         synchronized(lock) {
+            pendingTopMoves.remove(itemId)
             if (itemId.startsWith(LOCAL_ID_PREFIX)) {
                 pendingLocalAdds[itemId]?.let { add ->
                     pendingLocalAdds[itemId] = add.copy(
                         area = area ?: add.area,
-                        previousItemId = previousItemId
+                        atTop = false
                     )
                 }
             } else if (currentItem != null && area != currentItem.area) {
@@ -872,6 +889,7 @@ class HaWebSocketRepository(
             pendingLocalAdds.keys
                 .filter { it in idsToRemove }
                 .forEach { pendingLocalAdds.remove(it) }
+            pendingTopMoves.keys.removeAll(idsToRemove)
             pendingMove = pendingMove?.takeUnless { move ->
                 move.itemId in idsToRemove || move.previousItemId in idsToRemove
             }
@@ -1032,29 +1050,16 @@ class HaWebSocketRepository(
         }
     }
 
-    private suspend fun flushPendingChanges() {
-        if (!client.isReady()) {
-            return
-        }
+    private fun flushPendingChanges() {
+        synchronized(lock) {
+            if (!client.isReady() || !hasLoadedRemoteItems) return
 
-        if (!hasLoadedRemoteItems) {
-            return
-        }
-
-        if (syncInProgress) {
-            return
-        }
-
-        syncInProgress = true
-        try {
-            val localAdds: List<PendingLocalAdd>
-            val queuedActions: List<PendingAction>
-            val moveToSend: PendingMove?
-            synchronized(lock) {
-                localAdds = pendingLocalAdds.values.toList()
-                queuedActions = pendingActions.toList()
-                moveToSend = pendingMove
+            val localAdds = pendingLocalAdds.values.toList()
+            val queuedActions = pendingActions.toList()
+            val topMove = pendingTopMoves.entries.firstOrNull()?.let { (id, sentAt) ->
+                PendingMove(itemId = id, previousItemId = null, lastSentAtMillis = sentAt)
             }
+            val moveToSend = topMove ?: pendingMove
 
             val sentLocalAddIds = mutableSetOf<String>()
             val sentUpdateIds = mutableSetOf<String>()
@@ -1107,35 +1112,39 @@ class HaWebSocketRepository(
                     shouldSendPending(moveToSend.lastSentAtMillis, now) &&
                     resolveRemoteId(moveToSend.itemId) != null &&
                     (moveToSend.previousItemId == null || resolveRemoteId(moveToSend.previousItemId) != null)
-            val moveSent =
-                if (shouldSendPendingMove) {
-                    sendPendingMove(moveToSend!!)
+            val moveSent = when {
+                !shouldSendPendingMove -> false
+                topMove != null -> {
+                    topMoveRequestId = client.sendWithId("todo/item/move", movePayload(topMove.itemId, null))
+                    topMoveRequestId != null
+                }
+                else -> sendPendingMove(checkNotNull(moveToSend))
+            }
+
+            sentLocalAddIds.forEach { tempId ->
+                pendingLocalAdds[tempId]?.let { add ->
+                    pendingLocalAdds[tempId] = add.copy(lastSentAtMillis = now)
+                }
+            }
+            pendingActions.replaceAll { action ->
+                when (action) {
+                    is PendingAction.Remove -> {
+                        if (action.itemId in sentRemoveIds) action.copy(lastSentAtMillis = now) else action
+                    }
+
+                    is PendingAction.Update -> {
+                        if (action.itemId in sentUpdateIds) action.copy(lastSentAtMillis = now) else action
+                    }
+                }
+            }
+            if (moveSent) {
+                if (topMove != null) {
+                    pendingTopMoves[topMove.itemId] = now
                 } else {
-                    false
-                }
-
-            synchronized(lock) {
-                sentLocalAddIds.forEach { tempId ->
-                    pendingLocalAdds[tempId]?.let { add ->
-                        pendingLocalAdds[tempId] = add.copy(lastSentAtMillis = now)
-                    }
-                }
-                pendingActions.replaceAll { action ->
-                    when (action) {
-                        is PendingAction.Remove -> {
-                            if (action.itemId in sentRemoveIds) action.copy(lastSentAtMillis = now) else action
-                        }
-
-                        is PendingAction.Update -> {
-                            if (action.itemId in sentUpdateIds) action.copy(lastSentAtMillis = now) else action
-                        }
-                    }
-                }
-                if (moveSent) {
                     pendingMove = pendingMove?.copy(lastSentAtMillis = now)
                 }
-                persistPendingChangesLocked()
             }
+            persistPendingChangesLocked()
 
             if (
                 sentLocalAddIds.size != localAdds.count { shouldSendPending(it.lastSentAtMillis, now) } ||
@@ -1148,8 +1157,6 @@ class HaWebSocketRepository(
                 client.ensureConnected()
             }
 
-        } finally {
-            syncInProgress = false
         }
     }
 
@@ -1202,7 +1209,18 @@ class HaWebSocketRepository(
         return items
     }
 
-    private fun applyPendingMove(items: List<ShoppingItem>): List<ShoppingItem> {
+    private fun applyPendingItemOrder(remoteItems: List<ShoppingItem>): List<ShoppingItem> {
+        val (topAdds, bottomAdds) = pendingLocalAdds.values.partition { it.atTop }
+        val movedToTop = if (pendingTopMoves.isEmpty()) {
+            emptyList()
+        } else {
+            val remoteById = remoteItems.associateBy { it.id }
+            pendingTopMoves.keys.toList().asReversed().mapNotNull { remoteById[it] }
+        }
+        val items = topAdds.asReversed().map { it.toShoppingItem() } +
+            movedToTop + remoteItems.filterNot { it.id in pendingTopMoves } +
+            bottomAdds.map { it.toShoppingItem() }
+
         val move = pendingMove ?: return items
         val fromIndex = items.indexOfFirst { it.id == move.itemId }
         if (fromIndex < 0) return items
@@ -1279,6 +1297,17 @@ class HaWebSocketRepository(
         }
     }
 
+    private fun prunePendingTopMoves(remoteItems: List<ShoppingItem>) {
+        if (pendingTopMoves.isEmpty()) return
+
+        val openIds = remoteItems.filterNot { it.complete }.map { it.id }
+        pendingTopMoves.keys.retainAll(openIds.toSet())
+        val firstOpen = openIds.firstOrNull()
+        if (firstOpen != null && firstOpen == pendingTopMoves.keys.firstOrNull()) {
+            pendingTopMoves.remove(firstOpen)
+        }
+    }
+
     private fun sendAddItem(name: String, area: ShoppingArea?): Boolean {
         val serviceData = JSONObject()
             .put("item", managedNameForService(name, area))
@@ -1318,13 +1347,13 @@ class HaWebSocketRepository(
     private fun sendPendingMove(move: PendingMove): Boolean {
         val resolvedItemId = resolveRemoteId(move.itemId) ?: return false
         val resolvedPreviousItemId = move.previousItemId?.let { resolveRemoteId(it) } ?: move.previousItemId
-        return sendMoveItem(
-            itemId = resolvedItemId,
-            previousItemId = resolvedPreviousItemId
+        return client.send(
+            type = "todo/item/move",
+            payload = movePayload(resolvedItemId, resolvedPreviousItemId)
         )
     }
 
-    private fun sendMoveItem(itemId: String, previousItemId: String?): Boolean {
+    private fun movePayload(itemId: String, previousItemId: String?): JSONObject {
         val payload = JSONObject()
             .put("entity_id", todoEntity)
             .put("uid", itemId)
@@ -1333,10 +1362,7 @@ class HaWebSocketRepository(
             payload.put("previous_uid", previousItemId)
         }
 
-        return client.send(
-            type = "todo/item/move",
-            payload = payload
-        )
+        return payload
     }
 
     private fun sendRemoveItem(itemId: String): Boolean {
@@ -1385,10 +1411,6 @@ class HaWebSocketRepository(
         _items.value = currentItems
     }
 
-    private fun visiblePendingLocalAddsLocked(): List<ShoppingItem> {
-        return pendingLocalAdds.values.map { it.toShoppingItem() }
-    }
-
     private fun resolveRemoteId(itemId: String?): String? {
         if (itemId == null || !itemId.startsWith(LOCAL_ID_PREFIX)) {
             return itemId
@@ -1399,6 +1421,20 @@ class HaWebSocketRepository(
 
     private fun shouldSendPending(lastSentAtMillis: Long?, now: Long): Boolean {
         return lastSentAtMillis == null || now - lastSentAtMillis >= PENDING_RETRY_AFTER_MILLIS
+    }
+
+    private fun handleUnsupportedTopMove(result: JSONObject): Boolean = synchronized(lock) {
+        if (result.optInt("id") != topMoveRequestId ||
+            result.optJSONObject("error")?.optString("code") != "not_supported"
+        ) return@synchronized false
+
+        topMoveRequestId = null
+        supportsTopMoves = false
+        pendingTopMoves.clear()
+        pendingLocalAdds.replaceAll { _, add -> add.copy(atTop = false) }
+        _items.value = applyPendingItemOrder(applyPendingActions(lastRemoteItems))
+        persistPendingChangesLocked()
+        true
     }
 
     private fun handleFailedCommandResult(json: JSONObject): Boolean {
@@ -1436,6 +1472,7 @@ class HaWebSocketRepository(
             pendingMove = pendingMove?.takeUnless { move ->
                 move.itemId == itemId || move.previousItemId == itemId
             }
+            pendingTopMoves.remove(itemId)
 
             _items.value = _items.value.filterNot { it.id == itemId }
             persistPendingChangesLocked()
@@ -1454,6 +1491,7 @@ class HaWebSocketRepository(
                 }
             }
             pendingMove = pendingMove?.copy(lastSentAtMillis = null)
+            pendingTopMoves.replaceAll { _, _ -> null }
             if (pendingMove != null) {
                 pendingMoveDispatchJob?.cancel()
             }
@@ -1482,7 +1520,7 @@ class HaWebSocketRepository(
                         name = add.optString("name"),
                         complete = add.optBoolean("complete"),
                         area = ShoppingArea.fromKey(add.optNullableString("area")),
-                        previousItemId = add.optNullableString("previousItemId"),
+                        atTop = add.optBoolean("atTop"),
                         lastSentAtMillis = add.optNullableLong("lastSentAtMillis")
                     )
                 }
@@ -1525,12 +1563,18 @@ class HaWebSocketRepository(
                     }
                 }
 
+                val topMoves = root.optJSONArray("topMoves") ?: JSONArray()
+                for (index in 0 until topMoves.length()) {
+                    val move = topMoves.optJSONObject(index) ?: continue
+                    val itemId = move.optString("itemId").takeIf { it.isNotBlank() } ?: continue
+                    pendingTopMoves[itemId] = move.optNullableLong("lastSentAtMillis")
+                }
             }
 
             synchronized(lock) { updatePendingStateLocked() }
             tempIdCounter.set(maxRestoredTempId + 1)
             if (pendingLocalAdds.isNotEmpty()) {
-                _items.value = visiblePendingLocalAddsLocked()
+                _items.value = applyPendingItemOrder(emptyList())
                 _loaded.value = true
             }
             Debug.log("REPOSITORY: restored pending shopping-list changes")
@@ -1548,7 +1592,7 @@ class HaWebSocketRepository(
                     is PendingAction.Update -> action.lastSentAtMillis
                 }
             } +
-            listOfNotNull(pendingMove).map { it.lastSentAtMillis }
+            listOfNotNull(pendingMove).map { it.lastSentAtMillis } + pendingTopMoves.values
         _pendingState.value = when {
             pendingCompletions.isNotEmpty() || sentAt.any { it == null } -> PendingState.UNSENT
             sentAt.isNotEmpty() -> PendingState.SENT
@@ -1560,7 +1604,7 @@ class HaWebSocketRepository(
         updatePendingStateLocked()
         if (
             pendingLocalAdds.isEmpty() && pendingActions.isEmpty() &&
-            pendingMove == null && pendingCompletions.isEmpty()
+            pendingMove == null && pendingCompletions.isEmpty() && pendingTopMoves.isEmpty()
         ) {
             pendingSyncStore.clearPendingChanges()
             return
@@ -1575,7 +1619,7 @@ class HaWebSocketRepository(
                     .put("name", add.name)
                     .put("complete", add.complete)
                     .put("area", add.area?.key ?: JSONObject.NULL)
-                    .put("previousItemId", add.previousItemId ?: JSONObject.NULL)
+                    .put("atTop", add.atTop)
                     .put("lastSentAtMillis", add.lastSentAtMillis ?: JSONObject.NULL)
             )
         }
@@ -1602,9 +1646,19 @@ class HaWebSocketRepository(
             }
         }
 
+        val topMoves = JSONArray()
+        pendingTopMoves.forEach { (itemId, sentAt) ->
+            topMoves.put(
+                JSONObject()
+                    .put("itemId", itemId)
+                    .put("lastSentAtMillis", sentAt ?: JSONObject.NULL)
+            )
+        }
+
         root
             .put("localAdds", adds)
             .put("actions", actions)
+            .put("topMoves", topMoves)
             .put(
                 "completions",
                 JSONObject().also { json -> pendingCompletions.forEach { (id, complete) -> json.put(id, complete) } }

@@ -67,11 +67,14 @@ class LocalShoppingRepository(
     override val remoteActivity = MutableSharedFlow<Unit>().asSharedFlow()
     override val reconnected = MutableStateFlow(0L).asStateFlow()
 
-    override fun addItem(name: String, area: ShoppingArea?) {
+    override fun addItem(name: String, area: ShoppingArea?, atTop: Boolean) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
 
-        change { it + ShoppingItem(id = newId(), name = trimmed, complete = false, area = area) }
+        change { items ->
+            val item = ShoppingItem(id = newId(), name = trimmed, complete = false, area = area)
+            if (atTop) listOf(item) + items else items + item
+        }
         scope.launch { productHistoryRecorder.recordProductUse(trimmed, area) }
     }
 

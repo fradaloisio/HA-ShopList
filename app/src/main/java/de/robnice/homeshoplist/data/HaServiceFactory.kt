@@ -2,6 +2,7 @@ package de.robnice.homeshoplist.data
 
 import de.robnice.homeshoplist.BuildConfig
 import de.robnice.homeshoplist.util.Debug
+import de.robnice.homeshoplist.util.normalizeHaUrl
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -10,15 +11,7 @@ object HaServiceFactory {
 
     fun create(baseUrl: String): HaApi {
 
-        val normalizedBaseUrl = baseUrl
-            .trim()
-            .let {
-                if (!it.startsWith("http://") && !it.startsWith("https://")) {
-                    "https://$it"
-                } else it
-            }
-            .removeSuffix("/")
-            .plus("/")
+        val normalizedBaseUrl = normalizeHaUrl(baseUrl)
 
         Debug.log("BASE URL: $normalizedBaseUrl")
 

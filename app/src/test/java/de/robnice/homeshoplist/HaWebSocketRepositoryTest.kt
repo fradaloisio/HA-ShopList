@@ -605,6 +605,96 @@ class HaWebSocketRepositoryTest {
     }
 
     @Test
+    fun `items added at the top offline keep their order after restart and sync`() = runTest {
+        val store = InMemoryPendingSyncStore()
+        val offline = createRepository(FakeRealtimeClient(), backgroundScope, store = store)
+        runCurrent()
+        offline.addItem("Milk", null, atTop = true)
+        offline.addItem("Eggs", null, atTop = true)
+        offline.addItem("Pasta", null)
+        assertEquals(listOf("Eggs", "Milk", "Pasta"), offline.items.value.map { it.name })
+
+        val client = FakeRealtimeClient()
+        val restarted = createRepository(client, backgroundScope, store = store)
+        runCurrent()
+        assertEquals(listOf("Eggs", "Milk", "Pasta"), restarted.items.value.map { it.name })
+
+        val existing = remoteItem("old", "Bread")
+        val milk = remoteItem("milk", "Milk")
+        val eggs = remoteItem("eggs", "Eggs")
+        val pasta = remoteItem("pasta", "Pasta")
+        client.readyState = true
+        client.emitResult(existing)
+        runCurrent()
+        assertEquals(listOf("Eggs", "Milk", "Bread", "Pasta"), restarted.items.value.map { it.name })
+
+        fun sentMoves() = client.sentMessages.filter { it.type == "todo/item/move" }.map { it.payload }
+
+        client.emitResult(existing, milk, eggs, pasta)
+        runCurrent()
+        assertEquals("milk", sentMoves().single().getString("uid"))
+        assertFalse(sentMoves().single().has("previous_uid"))
+
+        client.emitResult(milk, existing, eggs, pasta)
+        runCurrent()
+        assertEquals(listOf("milk", "eggs"), sentMoves().map { it.getString("uid") })
+
+        client.emitResult(eggs, milk, existing, pasta)
+        runCurrent()
+        assertEquals(listOf("eggs", "milk", "old", "pasta"), restarted.items.value.map { it.id })
+        assertEquals(HaWebSocketRepository.PendingState.NONE, restarted.pendingState.value)
+    }
+
+    @Test
+    fun `adding an item at the top waits for its own id when a name already exists`() = runTest {
+        val client = FakeRealtimeClient()
+        val repository = createRepository(client, backgroundScope)
+        runCurrent()
+        val bread = remoteItem("bread", "Bread")
+        val existing = remoteItem("old-milk", "Milk")
+        val added = remoteItem("new-milk", "Milk")
+        client.readyState = true
+        client.emitResult(bread, existing)
+        runCurrent()
+
+        repository.addItem("Milk", null, atTop = true)
+        runCurrent()
+        client.emitResult(bread, existing)
+        runCurrent()
+        assertTrue(client.sentMessages.none { it.type == "todo/item/move" })
+
+        client.emitResult(bread, existing, added)
+        runCurrent()
+        val move = client.sentMessages.single { it.type == "todo/item/move" }
+        assertEquals("new-milk", move.payload.getString("uid"))
+    }
+
+    @Test
+    fun `a list without reordering still keeps newly added items`() = runTest {
+        val client = FakeRealtimeClient()
+        val repository = createRepository(client, backgroundScope)
+        runCurrent()
+        val bread = remoteItem("bread", "Bread")
+        val milk = remoteItem("milk", "Milk")
+        client.readyState = true
+        client.emitResult(bread)
+        runCurrent()
+
+        repository.addItem("Milk", null, atTop = true)
+        runCurrent()
+        client.emitResult(bread, milk)
+        runCurrent()
+        val move = client.sentMessages.single { it.type == "todo/item/move" }
+        client.emitUnsupportedResult(move.id)
+        runCurrent()
+
+        assertEquals(listOf("bread", "milk"), repository.items.value.map { it.id })
+        assertEquals(HaWebSocketRepository.PendingState.NONE, repository.pendingState.value)
+        repository.addItem("Eggs", null, atTop = true)
+        assertEquals(listOf("Bread", "Milk", "Eggs"), repository.items.value.map { it.name })
+    }
+
+    @Test
     fun `completion before sync survives a restart and is sent with the current name`() = runTest {
         val store = InMemoryPendingSyncStore()
         val offline = createRepository(FakeRealtimeClient(), backgroundScope, store = store)
@@ -720,6 +810,7 @@ class HaWebSocketRepositoryTest {
         var readyState = false
         var ensureConnectedCalls = 0
         var connectCalls = 0
+        private var nextMessageId = 1
         val sentMessages = mutableListOf<SentMessage>()
 
         override fun connect() {
@@ -728,16 +819,18 @@ class HaWebSocketRepositoryTest {
 
         override fun isReady(): Boolean = readyState
 
-        override fun send(type: String, payload: JSONObject): Boolean {
+        override fun sendWithId(type: String, payload: JSONObject): Int? {
             if (!readyState) {
-                return false
+                return null
             }
 
+            val id = nextMessageId++
             sentMessages += SentMessage(
+                id = id,
                 type = type,
                 payload = JSONObject(payload.toString())
             )
-            return true
+            return id
         }
 
         override suspend fun request(type: String, payload: JSONObject, timeoutMillis: Long): JSONObject? = null
@@ -796,6 +889,16 @@ class HaWebSocketRepositoryTest {
             )
         }
 
+        fun emitUnsupportedResult(id: Int) {
+            _events.tryEmit(
+                JSONObject()
+                    .put("id", id)
+                    .put("type", "result")
+                    .put("success", false)
+                    .put("error", JSONObject().put("code", "not_supported"))
+            )
+        }
+
         fun clearSentMessages() {
             sentMessages.clear()
         }
@@ -815,6 +918,7 @@ class HaWebSocketRepositoryTest {
     }
 
     private data class SentMessage(
+        val id: Int,
         val type: String,
         val payload: JSONObject
     )

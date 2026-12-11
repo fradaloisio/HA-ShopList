@@ -1,16 +1,14 @@
 package de.robnice.homeshoplist.util
 
 fun normalizeHaUrl(input: String): String {
-
-    var url = input.trim()
-
+    val url = input.trim()
     if (url.isBlank()) return ""
 
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-        url = "https://$url"
+    val normalized = when {
+        url.startsWith("https://", ignoreCase = true) -> "https://" + url.substringAfter("://")
+        url.startsWith("http://", ignoreCase = true) -> "http://" + url.substringAfter("://")
+        else -> "https://$url"
     }
 
-    url = url.trimEnd('/')
-
-    return "$url/"
+    return normalized.trimEnd('/') + "/"
 }
